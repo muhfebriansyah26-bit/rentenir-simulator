@@ -1,0 +1,57 @@
+name: Bangun APK Godot
+on:
+  push:
+    paths: ['godot/**', '.github/workflows/godot-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GV: 4.5.1
+jobs:
+  bangun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Pasang Godot
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/$GV-stable
+          curl -sSfL -o g.zip $B/Godot_v$GV-stable_linux.x86_64.zip
+          curl -sSfL -o t.tpz $B/Godot_v$GV-stable_export_templates.tpz
+          unzip -q g.zip && mv Godot_v$GV-stable_linux.x86_64 "$RUNNER_TEMP/godot"
+          mkdir -p ~/.local/share/godot/export_templates/$GV.stable
+          unzip -q -j t.tpz -d ~/.local/share/godot/export_templates/$GV.stable
+          rm g.zip t.tpz
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+      - name: Kunci uji (sementara) dan pengaturan Android
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.5.tres
+      - name: Impor, ekspor, dan ambil gambar
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p hasil
+          G="$RUNNER_TEMP/godot"
+          timeout 600 $G --headless --path godot --import > hasil/log.txt 2>&1 || true
+          timeout 600 $G --headless --path godot --export-debug Android "$PWD/Rentenir-Godot.apk" >> hasil/log.txt 2>&1 || true
+          RS_SHOT="$PWD/hasil/layar.png" timeout 300 xvfb-run -a -s "-screen 0 1280x576x24" $G --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x576 >> hasil/log.txt 2>&1 || true
+          ls -l Rentenir-Godot.apk >> hasil/log.txt 2>&1 || true
+      - name: Simpan gambar dan catatan ke cabang hasil-godot
+        if: always()
+        run: |
+          cd hasil && git init -q -b hasil-godot && git add -A
+          git -c user.name=actions -c user.email=actions@users.noreply.github.com commit -qm "Hasil uji $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" hasil-godot
+      - name: Pastikan APK ada
+        run: test -s Rentenir-Godot.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rentenir-Godot-uji1
+          path: Rentenir-Godot.apk
+          compression-level: 0
+          retention-days: 90
