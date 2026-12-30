@@ -1,0 +1,22 @@
+name: Satukan APK
+on:
+  push:
+    paths: ['apk/**', '.github/workflows/satukan-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  satukan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Satukan potongan dan periksa
+        run: |
+          cat apk/bagian-* > Rentenir-Simulator.apk
+          sha256sum -c apk/SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rentenir-Simulator-8.0
+          path: Rentenir-Simulator.apk
+          compression-level: 0
+          retention-days: 90
