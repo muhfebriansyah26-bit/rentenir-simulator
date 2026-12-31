@@ -563,7 +563,7 @@ func _house(cx: float, front: float, n: int) -> void:
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var roof: StandardMaterial3D
 	if n % 4 == 3:
-		roof = _mat("zinc", Color("#8e9ba3"), "zinc", 0.8)
+		roof = _mat("zinc", Color("#66757f"), "zinc", 0.8)
 		roof.uv1_triplanar = false
 		roof.cull_mode = BaseMaterial3D.CULL_DISABLED
 	else:
@@ -1208,6 +1208,11 @@ func _daylight() -> void:
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
 	var bulb = _mat("bulb")
 	bulb.emission_energy_multiplier = 0.1 + night * 2.2
+	# jendela rumah menyala kuning saat malam
+	var glass = _mat("glass")
+	glass.emission_enabled = true
+	glass.emission = Color("#ffc466")
+	glass.emission_energy_multiplier = night * 1.6
 	rain.emitting = w.rain > 0
 	rain.position = player.position + Vector3(0, 9, 0)
 	if w.rain > 0 and not muted:
