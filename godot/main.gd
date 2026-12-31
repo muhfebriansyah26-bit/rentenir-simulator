@@ -7,31 +7,31 @@ const ROWS := [3, 8, 13, 18]
 const HOUSE_X := [1, 4, 9, 12]
 const PEOPLE := ["Male_Adult_12", "Female_Adult_05", "Female_Adult_14", "Construction_Male_01", "Delivery_Male_01", "Business_Male_01", "Female_Adult_01", "Female_Adult_09", "Business_Female_02", "Construction_Male_02"]
 
-var mats := {}
-var tools := {}
+var mats = {}
+var tools = {}
 var walls: Array[Rect2] = []
-var rng := RandomNumberGenerator.new()
+var rng = RandomNumberGenerator.new()
 var cam: Camera3D
 var sun: DirectionalLight3D
 var player: Node3D
 var walkers: Array = []
 var ui: Antarmuka
-var G := Logika.new()
+var G = Logika.new()
 var env: Environment
 var doors: Array = []
 var marks: Array = []
 var spots: Array = []
-var target := {}
+var target = {}
 var animals: Array = []
 var lamps: Array = []
 var rain: CPUParticles3D
-var sounds := {}
+var sounds = {}
 var music: AudioStreamPlayer
-var tick := 0.0
-var active := false
-var muted := false
-var clock := 0.0
-var near_cam := false
+var tick = 0.0
+var active = false
+var muted = false
+var clock = 0.0
+var near_cam = false
 
 func _ready() -> void:
 	rng.seed = 7
@@ -50,20 +50,20 @@ func _ready() -> void:
 		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
 	_village()
 	for i in 320:
-		var p := Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
+		var p = Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
 		if _on_grass(p):
 			_bush(p.x, p.y)
 	_flush()
 	player = _person(0)
 	for i in 11:
-		var w := _person(1 + i % (PEOPLE.size() - 1))
+		var w = _person(1 + i % (PEOPLE.size() - 1))
 		var row: int = ROWS[i % ROWS.size()]
-		var z := row * U + (0.7 if i % 2 == 0 else 2.3)
+		var z = row * U + (0.7 if i % 2 == 0 else 2.3)
 		w.position = Vector3(rng.randf_range(2, 42), 0, z)
 		walkers.append({"node": w, "dir": 1.0 if i % 2 == 0 else -1.0, "speed": rng.randf_range(0.7, 1.2), "phase": rng.randf() * TAU})
 	_animals()
 	for i in doors.size():
-		var m := Label3D.new()
+		var m = Label3D.new()
 		m.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		m.no_depth_test = true
 		m.font_size = 56
@@ -93,14 +93,14 @@ func _ready() -> void:
 func _shot() -> void:
 	G.fresh()
 	active = true
-	var out := OS.get_environment("RS_SHOT")
+	var out = OS.get_environment("RS_SHOT")
 	_refresh()
 	await _snap(out, 90)
 	player.position = Vector3(19.5, 0, 55.6)
 	await _snap(out.replace(".png", "_warung.png"), 40)
-	var yaw := -0.76
-	var right := Vector3(cos(yaw), 0, -sin(yaw))
-	var back := Vector3(sin(yaw), 0, cos(yaw))
+	var yaw = -0.76
+	var right = Vector3(cos(yaw), 0, -sin(yaw))
+	var back = Vector3(sin(yaw), 0, cos(yaw))
 	near_cam = true
 	player.position = Vector3(17.0, 0, 46.6)
 	for i in walkers.size():
@@ -151,7 +151,7 @@ func _selftest() -> void:
 							1: G.collect(p.i, "keras")
 							2: G.collect(p.i, "ikhlas")
 							3: G.seize(p.i, G.goods_of(p.i).map(func(x): return x.id), randf() < 0.5)
-				var acts := G.phone_actions(p.i)
+				var acts = G.phone_actions(p.i)
 				if randf() < 0.3:
 					G.phone(p.i, G.pick(acts)[0])
 			for q in G.quests():
@@ -197,7 +197,7 @@ func _environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
 	env.ambient_light_energy = 0.55
-	var we := WorldEnvironment.new()
+	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -211,7 +211,7 @@ func _environment() -> void:
 
 func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> StandardMaterial3D:
 	if not mats.has(key):
-		var m := StandardMaterial3D.new()
+		var m = StandardMaterial3D.new()
 		m.albedo_color = color
 		m.roughness = 1.0
 		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -227,25 +227,25 @@ func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> Standar
 # semua benda diam dengan material sama digabung menjadi satu mesh (hemat perintah gambar)
 func _add(mesh: Mesh, m: Material, at: Transform3D) -> void:
 	if not tools.has(m):
-		var st := SurfaceTool.new()
+		var st = SurfaceTool.new()
 		tools[m] = st
 	tools[m].append_from(mesh, 0, at)
 
 func _flush() -> void:
 	for m in tools:
-		var node := MeshInstance3D.new()
+		var node = MeshInstance3D.new()
 		node.mesh = tools[m].commit()
 		node.material_override = m
 		add_child(node)
 	tools.clear()
 
 func _box(size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> void:
-	var b := BoxMesh.new()
+	var b = BoxMesh.new()
 	b.size = size
 	_add(b, m, Transform3D(Basis.from_euler(rot), pos))
 
 func _cyl(top: float, bottom: float, h: float, pos: Vector3, m: Material, sides := 8, rot := Vector3.ZERO) -> void:
-	var c := CylinderMesh.new()
+	var c = CylinderMesh.new()
 	c.top_radius = top
 	c.bottom_radius = bottom
 	c.height = h
@@ -254,7 +254,7 @@ func _cyl(top: float, bottom: float, h: float, pos: Vector3, m: Material, sides 
 	_add(c, m, Transform3D(Basis.from_euler(rot), pos))
 
 func _plane(x0: float, z0: float, x1: float, z1: float, y: float, m: Material) -> void:
-	var p := PlaneMesh.new()
+	var p = PlaneMesh.new()
 	p.size = Vector2(x1 - x0, z1 - z0)
 	_add(p, m, Transform3D(Basis(), Vector3((x0 + x1) / 2, y, (z0 + z1) / 2)))
 
@@ -267,10 +267,10 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass := _mat("grass", Color("#c4d2a0"), "grass", 0.3)
-	var road := _mat("asphalt", Color.WHITE, "asphalt", 0.25)
-	var walk := _mat("paving", Color.WHITE, "paving", 0.5)
-	var white := _mat("white", Color("#efe9d8"))
+	var grass = _mat("grass", Color("#c4d2a0"), "grass", 0.3)
+	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.25)
+	var walk = _mat("paving", Color.WHITE, "paving", 0.5)
+	var white = _mat("white", Color("#efe9d8"))
 	_plane(-40, -40, 85, 103, 0.0, grass)
 	_plane(21, -40, 24, 103, 0.012, road)
 	for row in ROWS:
@@ -285,7 +285,7 @@ func _ground() -> void:
 
 # ---------- suasana kampung Indonesia ----------
 func _text(text: String, pos: Vector3, size := 64, color := Color.WHITE, yaw := 0.0) -> void:
-	var l := Label3D.new()
+	var l = Label3D.new()
 	l.text = text
 	l.font_size = size
 	l.outline_size = 14
@@ -297,16 +297,16 @@ func _text(text: String, pos: Vector3, size := 64, color := Color.WHITE, yaw := 
 
 func _banana(x: float, z: float) -> void:
 	_cyl(0.07, 0.11, 1.3, Vector3(x, 0.65, z), _mat("btrunk", Color("#7d9440")))
-	var m := _mat("bleaf", Color("#69b02c"))
+	var m = _mat("bleaf", Color("#69b02c"))
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 6:
-		var a := TAU * i / 6.0 + rng.randf()
-		var st := SurfaceTool.new()
+		var a = TAU * i / 6.0 + rng.randf()
+		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var out := Vector3(cos(a), 0, sin(a))
-		var side := out.cross(Vector3.UP) * 0.3
-		var mid := out * 0.55 + Vector3.UP * 0.75
-		var tip := out * 1.25 + Vector3.UP * 0.35
+		var out = Vector3(cos(a), 0, sin(a))
+		var side = out.cross(Vector3.UP) * 0.3
+		var mid = out * 0.55 + Vector3.UP * 0.75
+		var tip = out * 1.25 + Vector3.UP * 0.35
 		for v in [Vector3.ZERO, mid + side, mid - side, mid - side, mid + side, tip]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2.ZERO)
@@ -314,7 +314,7 @@ func _banana(x: float, z: float) -> void:
 		_add(st.commit(), m, Transform3D(Basis(), Vector3(x, 1.2, z)))
 
 func _pole(x: float, z: float) -> void:
-	var m := _mat("pole", Color("#8b8680"))
+	var m = _mat("pole", Color("#8b8680"))
 	_cyl(0.07, 0.1, 5.2, Vector3(x, 2.6, z), m, 6)
 	_box(Vector3(0.9, 0.06, 0.06), Vector3(x, 4.95, z), m)
 	_box(Vector3(0.18, 0.24, 0.14), Vector3(x, 4.2, z + 0.1), _mat("meter", Color("#d9d4c4")))
@@ -323,13 +323,13 @@ func _pole(x: float, z: float) -> void:
 
 # umbul-umbul merah putih melintang di atas gang
 func _bunting(z: float, x0: float, x1: float) -> void:
-	var red := _mat("merah", Color("#d9202a"))
-	var white := _mat("putih", Color("#fbf8ee"))
-	var n := int((x1 - x0) / 0.55)
+	var red = _mat("merah", Color("#d9202a"))
+	var white = _mat("putih", Color("#fbf8ee"))
+	var n = int((x1 - x0) / 0.55)
 	for i in n:
-		var x := x0 + i * 0.55
-		var sag := 3.6 - sin(float(i) / n * PI) * 0.45
-		var st := SurfaceTool.new()
+		var x = x0 + i * 0.55
+		var sag = 3.6 - sin(float(i) / n * PI) * 0.45
+		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for v in [Vector3(-0.18, 0, 0), Vector3(0.18, 0, 0), Vector3(0, -0.34, 0), Vector3(0.18, 0, 0), Vector3(-0.18, 0, 0), Vector3(0, -0.34, 0)]:
 			st.set_normal(Vector3(0, 0, 1))
@@ -343,8 +343,8 @@ func _flag(x: float, z: float) -> void:
 	_box(Vector3(0.9, 0.3, 0.03), Vector3(x + 0.47, 3.1, z), _mat("putih", Color("#fbf8ee")))
 
 func _gapura(z: float, text: String) -> void:
-	var red := _mat("gred", Color("#b3261e"))
-	var white := _mat("putih", Color("#fbf8ee"))
+	var red = _mat("gred", Color("#b3261e"))
+	var white = _mat("putih", Color("#fbf8ee"))
 	for x in [20.6, 24.4]:
 		_box(Vector3(0.8, 0.6, 0.8), Vector3(x, 0.3, z), _mat("base", Color("#8a8278")))
 		_box(Vector3(0.55, 3.2, 0.55), Vector3(x, 2.0, z), _mat("brick", Color.WHITE, "brick", 0.6))
@@ -360,7 +360,7 @@ func _village() -> void:
 	_house(13.5, 63.2, 0)
 	_text("Rumahku", Vector3(13.5, 1.95, 60.25), 40, Color("#ffe9b0"), PI)
 	# warung Bu Marni
-	var wood := _mat("wood", Color("#b87a45"), "wood", 0.8)
+	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	_box(Vector3(3.4, 2.3, 1.8), Vector3(19.0, 1.15, 60.4), _mat("warungw", Color("#2f8f7d"), "plaster", 0.4))
 	_box(Vector3(3.2, 0.12, 0.7), Vector3(19.0, 1.0, 59.2), wood)
 	_box(Vector3(3.7, 0.08, 1.3), Vector3(19.0, 2.25, 59.2), _mat("zinc", Color.WHITE, "zinc", 0.8), Vector3(-0.22, 0, 0))
@@ -375,18 +375,18 @@ func _village() -> void:
 		for z in [59.4, 61.0]:
 			_box(Vector3(0.14, 2.3, 0.14), Vector3(x, 1.15, z), wood)
 	_box(Vector3(2.4, 0.16, 1.8), Vector3(28.1, 0.6, 60.2), wood)
-	var roof := _mat("roof", Color.WHITE, "roof", 1.0)
+	var roof = _mat("roof", Color.WHITE, "roof", 1.0)
 	_roof(28.1, 60.2, 2.9, 2.5, 2.3, 0.8, roof, wood)
 	_cyl(0.16, 0.16, 0.8, Vector3(29.6, 1.35, 59.3), _mat("bambu", Color("#a9822f")), 8)
 	_box(Vector3(0.05, 0.45, 0.06), Vector3(29.6, 1.35, 59.14), _mat("wire", Color("#1d1d1d")))
 	_text("POS RONDA", Vector3(28.1, 2.2, 59.25), 40, Color("#fff3b0"), PI)
 	walls.append(Rect2(26.9, 59.3, 2.9, 1.9))
 	# masjid
-	var cream := _mat("mcream", Color("#f4efdc"), "plaster", 0.4)
-	var green := _mat("mgreen", Color("#1f8a5b"))
+	var cream = _mat("mcream", Color("#f4efdc"), "plaster", 0.4)
+	var green = _mat("mgreen", Color("#1f8a5b"))
 	_box(Vector3(6.0, 3.0, 4.6), Vector3(37.0, 1.5, 62.0), cream)
 	_box(Vector3(6.4, 0.25, 5.0), Vector3(37.0, 3.1, 62.0), green)
-	var dome := SphereMesh.new()
+	var dome = SphereMesh.new()
 	dome.radius = 1.6
 	dome.height = 3.2
 	dome.radial_segments = 20
@@ -425,11 +425,11 @@ func _village() -> void:
 			_cyl(0.16, 0.11, 0.26, Vector3(px, 0.13, row * U - 1.35), _mat("pot", Color("#b85a32")), 8)
 			_leaves(Vector3(px, 0.4, row * U - 1.35), 0.2, "leaf", "#d6ff9a")
 	# sawah di tepi kampung
-	var water := _mat("air", Color("#6f9a8a"))
-	var padi := _mat("padi", Color("#b9d84e"))
+	var water = _mat("air", Color("#6f9a8a"))
+	var padi = _mat("padi", Color("#b9d84e"))
 	for side in [[-16.0, -3.0], [48.0, 61.0]]:
 		for k in 6:
-			var z0 := -2.0 + k * 11.0
+			var z0 = -2.0 + k * 11.0
 			_plane(side[0], z0, side[1], z0 + 10.2, 0.015, water)
 			for i in 14:
 				for j in 9:
@@ -438,12 +438,12 @@ func _village() -> void:
 # ayam dan kucing berkeliaran
 func _animals() -> void:
 	for i in 14:
-		var cat := i >= 10
-		var a := Node3D.new()
-		var body_color := Color(["#f2efe6", "#a5541f", "#2b2522", "#d9913f"][i % 4])
-		var mk := func(size: Vector3, pos: Vector3, color: Color):
-			var mi := MeshInstance3D.new()
-			var b := SphereMesh.new()
+		var cat = i >= 10
+		var a = Node3D.new()
+		var body_color = Color(["#f2efe6", "#a5541f", "#2b2522", "#d9913f"][i % 4])
+		var mk = func(size: Vector3, pos: Vector3, color: Color):
+			var mi = MeshInstance3D.new()
+			var b = SphereMesh.new()
 			b.radius = 0.5
 			b.height = 1.0
 			b.radial_segments = 8
@@ -470,7 +470,7 @@ func _animals() -> void:
 
 func _sounds() -> void:
 	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir"]:
-		var p := AudioStreamPlayer.new()
+		var p = AudioStreamPlayer.new()
 		var st: AudioStreamWAV = load("res://snd/%s.wav" % n)
 		if n in ["gamelan", "hujan"]:
 			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -487,9 +487,9 @@ func _play(n: String) -> void:
 
 func _rain() -> void:
 	rain = CPUParticles3D.new()
-	var q := BoxMesh.new()
+	var q = BoxMesh.new()
 	q.size = Vector3(0.012, 0.4, 0.012)
-	var m := StandardMaterial3D.new()
+	var m = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.82, 0.9, 1.0, 0.45)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -508,27 +508,27 @@ func _rain() -> void:
 	add_child(rain)
 
 func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m: Material, wall: Material) -> void:
-	var st := SurfaceTool.new()
+	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side in [-1.0, 1.0]:
 		var e: float = side * d / 2.0
-		var a := Vector3(-w / 2, 0, e)
-		var b := Vector3(w / 2, 0, e)
-		var c := Vector3(w / 2, rise, 0)
-		var f := Vector3(-w / 2, rise, 0)
-		var n := Vector3(0, d / 2.0, side * rise).normalized()
-		var quad := [a, c, b, a, f, c] if side > 0 else [a, b, c, a, c, f]
+		var a = Vector3(-w / 2, 0, e)
+		var b = Vector3(w / 2, 0, e)
+		var c = Vector3(w / 2, rise, 0)
+		var f = Vector3(-w / 2, rise, 0)
+		var n = Vector3(0, d / 2.0, side * rise).normalized()
+		var quad = [a, c, b, a, f, c] if side > 0 else [a, b, c, a, c, f]
 		for v in quad:
 			st.set_normal(n)
 			st.set_uv(Vector2(v.x * 0.55, (rise - v.y) * 1.1))
 			st.add_vertex(v)
-	var mesh := st.commit()
+	var mesh = st.commit()
 	_add(mesh, m, Transform3D(Basis(), Vector3(cx, base, cz)))
 	for side in [-1.0, 1.0]:
-		var g := SurfaceTool.new()
+		var g = SurfaceTool.new()
 		g.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var x: float = side * (w / 2.0 - 0.22)
-		var tri := [Vector3(x, 0, -d / 2 + 0.3), Vector3(x, rise - 0.12, 0), Vector3(x, 0, d / 2 - 0.3)]
+		var tri = [Vector3(x, 0, -d / 2 + 0.3), Vector3(x, rise - 0.12, 0), Vector3(x, 0, d / 2 - 0.3)]
 		if side > 0:
 			tri.reverse()
 		for v in tri:
@@ -540,11 +540,11 @@ func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m
 	_box(Vector3(w + 0.05, 0.12, 0.2), Vector3(cx, base + rise, cz), _mat("ridge", Color("#b4431f")))
 
 func _house(cx: float, front: float, n: int) -> void:
-	var colors := ["#f6dfae", "#f3ead2", "#cfe6d0", "#f4c9a0", "#d8e2f0"]
+	var colors = ["#f6dfae", "#f3ead2", "#cfe6d0", "#f4c9a0", "#d8e2f0"]
 	var key: String = colors[n % colors.size()]
-	var wall := _mat("wall" + key, Color(key), "plaster", 0.4)
-	var brick := _mat("brick", Color.WHITE, "brick", 0.6)
-	var wood := _mat("wood", Color("#b87a45"), "wood", 0.8)
+	var wall = _mat("wall" + key, Color(key), "plaster", 0.4)
+	var brick = _mat("brick", Color.WHITE, "brick", 0.6)
+	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var roof: StandardMaterial3D
 	if n % 4 == 3:
 		roof = _mat("zinc", Color.WHITE, "zinc", 0.8)
@@ -555,12 +555,12 @@ func _house(cx: float, front: float, n: int) -> void:
 		roof.uv1_triplanar = false
 		roof.uv1_world_triplanar = false
 		roof.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var h := 2.4 + (n % 3) * 0.3
-	var cz := front - 1.6
+	var h = 2.4 + (n % 3) * 0.3
+	var cz = front - 1.6
 	_box(Vector3(2.8, h, 3.0), Vector3(cx, h / 2, cz), brick if n % 5 == 1 else wall)
 	_box(Vector3(2.9, 0.3, 3.1), Vector3(cx, 0.15, cz), _mat("base", Color("#8a8278")))
 	_roof(cx, cz, 3.3, 4.1, h, 1.15, roof, wall)
-	var f := front - 0.08
+	var f = front - 0.08
 	_box(Vector3(0.85, 1.85, 0.08), Vector3(cx - 0.55, 0.92, f), wood)
 	_box(Vector3(1.0, 0.85, 0.08), Vector3(cx + 0.65, 1.35, f), _mat("frame", Color("#1f5f8b")))
 	_box(Vector3(0.82, 0.68, 0.1), Vector3(cx + 0.65, 1.35, f), _mat("glass", Color("#35586b")))
@@ -572,21 +572,21 @@ func _house(cx: float, front: float, n: int) -> void:
 	for s in [-1.3, 1.3]:
 		_box(Vector3(0.1, 2.1, 0.1), Vector3(cx + s, 1.05, front + 0.72), _mat("post", Color("#f1e7d0")))
 	# pagar
-	var fz := front + 0.78
+	var fz = front + 0.78
 	for i in 8:
-		var x := cx - 1.35 + i * 0.16
+		var x = cx - 1.35 + i * 0.16
 		_box(Vector3(0.06, 0.55, 0.05), Vector3(x, 0.32, fz), wood)
 		_box(Vector3(0.06, 0.55, 0.05), Vector3(x + 1.58, 0.32, fz), wood)
 	for s in [-1.45, 0.0, 1.45]:
 		_box(Vector3(0.16, 0.75, 0.16), Vector3(cx + s, 0.37, fz), _mat("post", Color.WHITE))
-	var bulb := _mat("bulb", Color("#ffdc8a"))
+	var bulb = _mat("bulb", Color("#ffdc8a"))
 	bulb.emission_enabled = true
 	bulb.emission = Color("#ffb648")
 	_box(Vector3(0.13, 0.13, 0.13), Vector3(cx - 1.1, 1.95, front + 0.05), bulb)
 	walls.append(Rect2(cx - 1.55, cz - 1.55, 3.1, 3.1))
 
 func _leaves(p: Vector3, r: float, key: String, color: String) -> void:
-	var s := SphereMesh.new()
+	var s = SphereMesh.new()
 	s.radius = r
 	s.height = r * 1.5
 	s.radial_segments = 7
@@ -600,15 +600,15 @@ func _bush(x: float, z: float) -> void:
 
 func _palm(x: float, z: float) -> void:
 	_cyl(0.09, 0.15, 2.4, Vector3(x, 1.2, z), _mat("trunk", Color("#8a6a3c"), "wood", 1.0))
-	var m := _mat("palm", Color("#4f9e2f"))
+	var m = _mat("palm", Color("#4f9e2f"))
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 7:
-		var a := TAU * i / 7.0 + rng.randf() * 0.4
-		var st := SurfaceTool.new()
+		var a = TAU * i / 7.0 + rng.randf() * 0.4
+		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var out := Vector3(cos(a), 0, sin(a))
-		var side := out.cross(Vector3.UP) * 0.34
-		var mid := out * 0.8 + Vector3.UP * 0.35
+		var out = Vector3(cos(a), 0, sin(a))
+		var side = out.cross(Vector3.UP) * 0.34
+		var mid = out * 0.8 + Vector3.UP * 0.35
 		for v in [Vector3.ZERO, mid + side, out * 1.7 - Vector3.UP * 0.2, Vector3.ZERO, out * 1.7 - Vector3.UP * 0.2, mid - side]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2.ZERO)
@@ -616,35 +616,35 @@ func _palm(x: float, z: float) -> void:
 		_add(st.commit(), m, Transform3D(Basis(), Vector3(x, 2.4, z)))
 
 func _stall(x: float, z: float, n: int) -> void:
-	var paint := _mat("cart", Color("#e8641e"))
-	var dark := _mat("wheel", Color("#26211d"))
+	var paint = _mat("cart", Color("#e8641e"))
+	var dark = _mat("wheel", Color("#26211d"))
 	_box(Vector3(1.2, 0.55, 0.65), Vector3(x, 0.75, z), paint)
 	_box(Vector3(1.1, 0.5, 0.55), Vector3(x, 1.28, z), _mat("glass2", Color("#cfe9ee")))
 	_box(Vector3(1.35, 0.1, 0.8), Vector3(x, 1.85, z), paint)
 	for s in [-0.58, 0.58]:
 		_box(Vector3(0.05, 0.8, 0.05), Vector3(x + s, 1.45, z + 0.3), dark)
 		_cyl(0.3, 0.3, 0.09, Vector3(x + s * 0.8, 0.3, z + 0.36), dark, 12, Vector3(PI / 2, 0, 0))
-	var umb := _mat("umb%d" % (n % 2), Color("#d8262c" if n % 2 == 0 else "#17877f"))
+	var umb = _mat("umb%d" % (n % 2), Color("#d8262c" if n % 2 == 0 else "#17877f"))
 	_cyl(0.03, 0.9, 0.42, Vector3(x - 1.2, 2.15, z), umb, 10)
 	_cyl(0.03, 0.03, 2.0, Vector3(x - 1.2, 1.0, z), dark, 5)
 	walls.append(Rect2(x - 0.75, z - 0.45, 1.5, 0.9))
 
 func _person(i: int) -> Node3D:
 	var name_: String = PEOPLE[i]
-	var holder := Node3D.new()
+	var holder = Node3D.new()
 	add_child(holder)
 	var model: Node3D = load("res://h/%s/m.glb" % name_).instantiate()
 	holder.add_child(model)
-	var files := DirAccess.get_files_at("res://h/%s" % name_)
+	var files = DirAccess.get_files_at("res://h/%s" % name_)
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
-			var src := mi.mesh.surface_get_material(s)
-			var part := src.resource_name if src else ""
-			var m := StandardMaterial3D.new()
+			var src = mi.mesh.surface_get_material(s)
+			var part = src.resource_name if src else ""
+			var m = StandardMaterial3D.new()
 			m.roughness = 0.62 if "head" in part else 0.8
 			m.metallic_specular = 0.25
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			var names := {}
+			var names = {}
 			for f in files:
 				names[f.trim_suffix(".import")] = true
 			for file in [part + ".hd.jpg", part + ".hd.png", part + ".jpg", part + ".png"]:
@@ -660,7 +660,7 @@ func _person(i: int) -> Node3D:
 			mi.set_surface_override_material(s, m)
 	# samakan tinggi badan, diukur dari tulang kaki ke kepala (kotak mesh tidak selalu benar)
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	var h := absf(_at(sk, "Bip01 Head").y - _at(sk, "Bip01 L Foot").y)
+	var h = absf(_at(sk, "Bip01 Head").y - _at(sk, "Bip01 L Foot").y)
 	if h > 0.001:
 		model.scale *= 1.52 / h
 	holder.set_meta("sk", sk)
@@ -672,15 +672,15 @@ func _person(i: int) -> Node3D:
 
 # pasang benda pada tulang kepala
 func _on_head(sk: Skeleton3D, node: MeshInstance3D, offset: Vector3) -> void:
-	var bone := BoneAttachment3D.new()
+	var bone = BoneAttachment3D.new()
 	sk.add_child(bone)
 	bone.bone_idx = _find(sk, "Bip01 Head")
 	bone.add_child(node)
 	node.global_transform = Transform3D(Basis(), _at(sk, "Bip01 Head") + offset)
 
 func _peci(sk: Skeleton3D) -> void:
-	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
+	var mi = MeshInstance3D.new()
+	var c = CylinderMesh.new()
 	c.top_radius = 0.082
 	c.bottom_radius = 0.092
 	c.height = 0.085
@@ -691,31 +691,31 @@ func _peci(sk: Skeleton3D) -> void:
 
 # kerudung: tudung dengan bukaan wajah, menjuntai sampai bahu
 func _kerudung(sk: Skeleton3D, color: Color) -> void:
-	var st := SurfaceTool.new()
+	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := [[0.195, 0.015], [0.18, 0.075], [0.145, 0.11], [0.09, 0.122], [0.03, 0.115], [-0.035, 0.11], [-0.1, 0.16], [-0.2, 0.215]]
-	var sides := 20
-	var point := func(r: int, k: int) -> Vector3:
-		var a := TAU * k / sides
+	var rows = [[0.195, 0.015], [0.18, 0.075], [0.145, 0.11], [0.09, 0.122], [0.03, 0.115], [-0.035, 0.11], [-0.1, 0.16], [-0.2, 0.215]]
+	var sides = 20
+	var point = func(r: int, k: int) -> Vector3:
+		var a = TAU * k / sides
 		return Vector3(sin(a) * rows[r][1], rows[r][0], cos(a) * rows[r][1] * (1.05 if r < 6 else 0.8) - 0.012)
 	for r in rows.size() - 1:
 		for k in sides:
-			var a := TAU * (k + 0.5) / sides
+			var a = TAU * (k + 0.5) / sides
 			if r >= 2 and r <= 4 and cos(a) > 0.55:
 				continue
 			for v in [point.call(r, k), point.call(r + 1, k), point.call(r + 1, k + 1), point.call(r, k), point.call(r + 1, k + 1), point.call(r, k + 1)]:
 				st.set_uv(Vector2.ZERO)
 				st.set_normal(Vector3(v.x, 0.05, v.z + 0.012).normalized())
 				st.add_vertex(v)
-	var mi := MeshInstance3D.new()
+	var mi = MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var m := _mat("jilbab" + color.to_html(), color)
+	var m = _mat("jilbab" + color.to_html(), color)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m
 	_on_head(sk, mi, Vector3(0, 0.02, 0))
 
 func _find(sk: Skeleton3D, name_: String) -> int:
-	var b := sk.find_bone(name_)
+	var b = sk.find_bone(name_)
 	return b if b >= 0 else sk.find_bone(name_.replace(" ", "_"))
 
 func _at(sk: Skeleton3D, name_: String) -> Vector3:
@@ -723,31 +723,31 @@ func _at(sk: Skeleton3D, name_: String) -> Vector3:
 
 # arahkan tulang supaya anaknya menunjuk ke arah tertentu, apa pun pose bawaannya
 func _aim(sk: Skeleton3D, name_: String, child: String, dir: Vector3) -> void:
-	var b := _find(sk, name_)
+	var b = _find(sk, name_)
 	if b < 0 or _find(sk, child) < 0:
 		return
-	var rest := sk.get_bone_rest(b).basis.get_rotation_quaternion()
+	var rest = sk.get_bone_rest(b).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(b, rest)
-	var now := (_at(sk, child) - _at(sk, name_)).normalized()
-	var parent := sk.get_bone_parent(b)
-	var basis_ := sk.global_transform.basis.orthonormalized()
+	var now = (_at(sk, child) - _at(sk, name_)).normalized()
+	var parent = sk.get_bone_parent(b)
+	var basis_ = sk.global_transform.basis.orthonormalized()
 	if parent >= 0:
 		basis_ = basis_ * sk.get_bone_global_pose(parent).basis.orthonormalized()
-	var pq := basis_.get_rotation_quaternion()
+	var pq = basis_.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(b, pq.inverse() * Quaternion(now, dir.normalized()) * pq * rest)
 
 # putar tulang terhadap sumbu badan, dihitung dari pose induknya saat ini
 func _bone(sk: Skeleton3D, name_: String, turns: Array) -> void:
-	var b := sk.find_bone(name_)
+	var b = sk.find_bone(name_)
 	if b < 0:
 		b = sk.find_bone(name_.replace(" ", "_"))
 	if b < 0:
 		return
-	var parent := sk.get_bone_parent(b)
-	var basis_ := sk.global_transform.basis.orthonormalized()
+	var parent = sk.get_bone_parent(b)
+	var basis_ = sk.global_transform.basis.orthonormalized()
 	if parent >= 0:
 		basis_ = basis_ * sk.get_bone_global_pose(parent).basis.orthonormalized()
-	var q := sk.get_bone_rest(b).basis.get_rotation_quaternion()
+	var q = sk.get_bone_rest(b).basis.get_rotation_quaternion()
 	for turn in turns:
 		var axis: Vector3 = (basis_.inverse() * (turn[0] as Vector3)).normalized()
 		q = Quaternion(axis, turn[1]) * q
@@ -755,13 +755,13 @@ func _bone(sk: Skeleton3D, name_: String, turns: Array) -> void:
 
 func _animate(p: Node3D, moving: bool, phase: float) -> void:
 	var sk: Skeleton3D = p.get_meta("sk")
-	var side := p.global_transform.basis.x.normalized()
-	var fwd := p.global_transform.basis.z.normalized()
-	var up := Vector3.UP
-	var go := 1.0 if moving else 0.0
-	var s := sin(phase) * go
+	var side = p.global_transform.basis.x.normalized()
+	var fwd = p.global_transform.basis.z.normalized()
+	var up = Vector3.UP
+	var go = 1.0 if moving else 0.0
+	var s = sin(phase) * go
 	var t: float = clock + p.get_index() * 1.7
-	var breathe := sin(t * 1.7) * 0.015
+	var breathe = sin(t * 1.7) * 0.015
 	p.position.y = absf(cos(phase)) * 0.035 * go
 	_bone(sk, "Bip01 Spine", [[side, 0.05 * go + breathe], [up, s * 0.06]])
 	_bone(sk, "Bip01 Spine2", [[up, -s * 0.09], [side, breathe]])
@@ -774,10 +774,10 @@ func _animate(p: Node3D, moving: bool, phase: float) -> void:
 		_bone(sk, "Bip01 %s Thigh" % n, [[side, hip]])
 		_bone(sk, "Bip01 %s Calf" % n, [[side, knee]])
 		_bone(sk, "Bip01 %s Foot" % n, [[side, -(hip + knee) * 0.6 * go]])
-		var upper := "Bip01 %s UpperArm" % n
-		var fore := "Bip01 %s Forearm" % n
-		var out := side * signf((_at(sk, upper) - p.global_position).dot(side))
-		var swing := -s * k
+		var upper = "Bip01 %s UpperArm" % n
+		var fore = "Bip01 %s Forearm" % n
+		var out = side * signf((_at(sk, upper) - p.global_position).dot(side))
+		var swing = -s * k
 		_aim(sk, upper, fore, out * 0.16 + Vector3.DOWN + fwd * (swing * 0.35 + breathe))
 		_aim(sk, fore, "Bip01 %s Hand" % n, out * 0.06 + Vector3.DOWN + fwd * (0.16 + maxf(0.0, swing) * 0.45))
 
@@ -788,16 +788,16 @@ func _blocked(p: Vector3) -> bool:
 	return p.x < -2 or p.x > 47 or p.z < -2 or p.z > 66
 
 func _camera() -> void:
-	var yaw := -0.76
-	var back := Vector3(sin(yaw), 0, cos(yaw))
-	var far_ := Vector2(5.2, 3.4) if near_cam else Vector2(12.5, 16.0)
+	var yaw = -0.76
+	var back = Vector3(sin(yaw), 0, cos(yaw))
+	var far_ = Vector2(5.2, 3.4) if near_cam else Vector2(12.5, 16.0)
 	cam.position = player.position + back * far_.x + Vector3.UP * far_.y
 	cam.look_at(player.position + Vector3.UP * (1.0 if near_cam else 0.6))
 
 # ---------- jalannya permainan ----------
 func _title() -> void:
 	active = false
-	var opts := []
+	var opts = []
 	if FileAccess.file_exists(Logika.SAVE):
 		opts.append(["Lanjutkan", func():
 			if not G.load_save():
@@ -839,7 +839,7 @@ func _refresh() -> void:
 	ui.money.text = G.rp(S.cash)
 	ui.status.text = "Hari %d  ·  %s  ·  %s" % [S.day, G.jam(S.time), G.weather().n]
 	ui.sub.text = "%s  ·  Energi %d  ·  Nama %d  ·  Polisi %d  ·  Dosa %d" % [G.rank().n, int(S.energy), int(S.rep), int(S.heat), int(S.dosa)]
-	var quest_at := {}
+	var quest_at = {}
 	for q in G.quests():
 		quest_at[q.at] = true
 	for i in marks.size():
@@ -860,21 +860,21 @@ func _refresh() -> void:
 				m.modulate = Color("#6fe3ff")
 
 func _quest_options(at) -> Array:
-	var out := []
+	var out = []
 	for q in G.quests():
 		if typeof(q.at) == typeof(at) and q.at == at:
 			out.append([("★ " + q.t) if q.open else ("★ " + q.t + " (buka " + q.hours + ")"), func(): _quest(q), q.open])
 	return out
 
 func _quest(q: Dictionary) -> void:
-	var opts := []
+	var opts = []
 	for c in q.ch.size():
 		var money: float = G.quest_money(q.ch[c][2])
 		var t: String = q.ch[c][0]
 		if money != 0:
 			t += "  (%s%s)" % ["+" if money > 0 else "", G.rp(money)]
 		opts.append([t, func():
-			var out := G.quest_do(q, c)
+			var out = G.quest_do(q, c)
 			_play("kentongan" if q.t.contains("ronda") else "uang")
 			_note(q.t, out), money >= 0 or G.S.cash >= -money])
 	ui.dialog(q.t, q.say, opts)
@@ -886,10 +886,10 @@ func _door(i: int) -> void:
 	var S: Dictionary = G.S
 	var f: int = S.tier * 16 + i
 	var p: Dictionary = S.folk[f]
-	var a := G.info(f)
+	var a = G.info(f)
 	var head: String = "%s — %s" % [a.name, a.job]
-	var opts := _quest_options(i)
-	var text := ""
+	var opts = _quest_options(i)
+	var text = ""
 	var l = G.loan_of(f)
 	if p.gone:
 		text = "Rumahnya tertutup. " + a.name + " sudah tidak mau berurusan denganmu."
@@ -897,7 +897,7 @@ func _door(i: int) -> void:
 		text = "\"Iya, Bos...\"\nTagihan: %s (bunga %d%%). %s" % [G.rp(G.owe(l)), l.rate, "Sudah menunggak." if l.state == "nunggak" else "Jatuh tempo."]
 		if l.state == "tempo":
 			opts.append(["Tagih sekarang", func():
-				var m := G.visit_due(f)
+				var m = G.visit_due(f)
 				_play("uang")
 				_note(head, m)])
 		else:
@@ -916,7 +916,7 @@ func _door(i: int) -> void:
 			text += "  ·  Risiko: " + ("tinggi" if a.risk > 0.25 else ("sedang" if a.risk > 0.14 else "rendah"))
 		for r in G.rates():
 			opts.append(["Pinjamkan, bunga %d%%  (kembali %s)" % [r, G.rp(q.amt * (1 + r / 100.0))], func():
-				var m := G.lend(f, r)
+				var m = G.lend(f, r)
 				_play("uang")
 				_note(head, m), S.cash >= q.amt])
 		opts.append(["Tolak halus", func():
@@ -931,23 +931,23 @@ func _door(i: int) -> void:
 	ui.dialog(head, text, opts)
 
 func _sita(f: int) -> void:
-	var goods := G.goods_of(f)
+	var goods = G.goods_of(f)
 	var head: String = "Sita barang " + G.info(f).name
-	var opts := []
+	var opts = []
 	for x in goods:
 		opts.append(["%s  (±%s)" % [x.n, G.rp(x.v)], func(): _take(f, x.id, false)])
 	opts.append(["Batal", _close])
 	ui.dialog(head, "Tagihan " + G.rp(G.owe(G.loan_of(f))) + ". Pilih satu barang.", opts)
 
 func _take(f: int, id: String, force: bool) -> void:
-	var r := G.seize(f, [id], force)
+	var r = G.seize(f, [id], force)
 	if r.has("resist"):
 		ui.dialog("Ditolak", r.msg, [["Ambil paksa", func(): _take(f, id, true)], ["Urungkan", _close]])
 	else:
 		_note("Penyitaan", r.msg)
 
 func _warung() -> void:
-	var opts := _quest_options("warung")
+	var opts = _quest_options("warung")
 	for n in G.D.FOOD.size():
 		var item: Array = G.D.FOOD[n]
 		var price: float = item[1] * [1, 3, 8][G.S.tier]
@@ -958,7 +958,7 @@ func _warung() -> void:
 
 func _lapak(menu: String) -> void:
 	_play("tingbakso")
-	var opts := []
+	var opts = []
 	for item in G.D.JAJAN[menu]:
 		var price: float = item[1] * [1, 3, 8][G.S.tier]
 		opts.append(["%s — %s (+%d energi)" % [item[0], G.rp(price), item[2]], func(): _note("Jajan", G.eat(item[0], price, item[2], item[3])), G.S.energy < 100])
@@ -966,18 +966,18 @@ func _lapak(menu: String) -> void:
 	ui.dialog("Pedagang kaki lima", "\"Silakan, Bos, masih hangat!\"", opts)
 
 func _rumah() -> void:
-	var opts := _quest_options("home")
+	var opts = _quest_options("home")
 	opts.append(["Tidur sampai pagi", _sleep])
 	opts.append(["Keluar lagi", _close])
 	ui.dialog("Rumahmu", "Ratna: \"Sudah pulang, Pak?\"", opts)
 
 func _sleep() -> void:
-	var news := G.next_day()
+	var news = G.next_day()
 	G.save()
 	player.position = Vector3(13.0, 0, 56.0)
 	_play("ayam")
 	_refresh()
-	var text := "\n".join(news.map(func(x): return "• " + x)) + "\n\nPepatah hari ini:\n\"" + G.pick(Logika.PEPATAH) + "\""
+	var text = "\n".join(news.map(func(x): return "• " + x)) + "\n\nPepatah hari ini:\n\"" + G.pick(Logika.PEPATAH) + "\""
 	ui.dialog("Selamat pagi, hari ke-%d" % G.S.day, text, [["Mulai hari", func():
 		_close()
 		if G.raid_due():
@@ -985,15 +985,15 @@ func _sleep() -> void:
 
 func _raid() -> void:
 	_play("gong")
-	var opts := []
+	var opts = []
 	for n in G.D.BRIBES.size():
-		var c := G.bribe_cost(n)
+		var c = G.bribe_cost(n)
 		opts.append(["Suap: %s (%s)" % [G.D.BRIBES[n][0], G.rp(c)], func(): _note("Penggerebekan", G.bribe(n)), G.S.cash >= c])
 	opts.append(["Menyerah dan bayar denda", func(): _note("Penggerebekan", G.surrender())])
 	ui.dialog("POLISI MENGGEREBEK!", "Laporan warga sudah menumpuk. Apa yang kamu lakukan?", opts)
 
 func _masjid() -> void:
-	var opts := []
+	var opts = []
 	for n in G.D.SEDEKAH.size():
 		opts.append(["%s (%s)" % [G.D.SEDEKAH[n][0], G.rp(G.sedekah_cost(n))], func():
 			_play("uang")
@@ -1003,7 +1003,7 @@ func _masjid() -> void:
 
 func _pos() -> void:
 	_play("kentongan")
-	var opts := _quest_options(-1)
+	var opts = _quest_options(-1)
 	opts.append(["Ngobrol dengan peronda (30 menit)", func():
 		G.S.time += 30
 		G.heat(-3)
@@ -1015,7 +1015,7 @@ func _pos() -> void:
 func _menu_misi() -> void:
 	if not active: return
 	_play("klik")
-	var text := "CERITA DAN URUSAN\n"
+	var text = "CERITA DAN URUSAN\n"
 	for q in G.quests():
 		text += "★ %s: %s%s\n" % [q.t, q.obj, "" if q.hours == "" else " (" + q.hours + ")"]
 	text += "\nMISI LEVEL %d\n" % (G.S.rank + 1)
@@ -1025,7 +1025,7 @@ func _menu_misi() -> void:
 		var v: float = m[2] if G.S.done.has(j) else minf(m[2], G.mission_value(m[1]))
 		var shown: String = G.rp(v) + " / " + G.rp(m[2]) if m[1] == "amt" else "%d / %d" % [int(v), int(m[2])]
 		text += "%s %s — %s (hadiah %s)\n" % ["✔" if G.S.done.has(j) else "○", m[0], shown, G.rp(m[3])]
-	var opts := []
+	var opts = []
 	if G.S.rank < G.D.RANKS.size() - 1:
 		text += "\nSYARAT NAIK LEVEL\n"
 		for n in G.needs():
@@ -1039,7 +1039,7 @@ func _menu_misi() -> void:
 func _menu_toko() -> void:
 	if not active: return
 	_play("klik")
-	var opts := []
+	var opts = []
 	for u in G.D.UPG:
 		var c = G.up_cost(u.id)
 		var lv: int = G.S.up[u.id]
@@ -1055,7 +1055,7 @@ func _menu_toko() -> void:
 func _menu_gudang() -> void:
 	if not active: return
 	_play("klik")
-	var opts := []
+	var opts = []
 	for g in G.S.gudang:
 		opts.append(["Jual %s (±%s)" % [g.n, G.rp(g.v)], func(): _note("Gudang", G.sell_good(g))])
 		opts.append(["Kembalikan %s ke %s" % [g.n, G.info(g.i).name], func(): _note("Gudang", G.return_good(g))])
@@ -1066,7 +1066,7 @@ func _menu_hp() -> void:
 	if not active: return
 	_play("klik")
 	var S: Dictionary = G.S
-	var opts := []
+	var opts = []
 	if not S.drop and S.sem < 8:
 		opts.append(["Bayar kuliah Dinda semester %d (%s), batas hari %d" % [S.sem + 1, G.rp(G.D.TUITION[S.sem]), S.semDue], func(): _note("Dinda", G.pay_sem()), S.cash >= G.D.TUITION[S.sem]])
 	if S.debt:
@@ -1077,12 +1077,12 @@ func _menu_hp() -> void:
 		if S.up.anak >= w.lv:
 			opts.append(["Suruh %s (%s)" % [w.n, w.job], func(): _staff(w.id), not S.used.has("staff" + w.id)])
 	for p in G.here():
-		var a := G.info(p.i)
+		var a = G.info(p.i)
 		var l = G.loan_of(p.i)
-		var st := "pergi" if p.gone else ("utang %s%s" % [G.rp(G.owe(l)), ", JATUH TEMPO" if l.state != "jalan" else ""] if l != null else ("butuh pinjaman" if p.ask != null else "-"))
+		var st = "pergi" if p.gone else ("utang %s%s" % [G.rp(G.owe(l)), ", JATUH TEMPO" if l.state != "jalan" else ""] if l != null else ("butuh pinjaman" if p.ask != null else "-"))
 		opts.append(["%s · %s · percaya %d" % [a.name, st, int(p.trust)], func(): _contact(p.i - G.S.tier * 16)])
 	opts.append(["Tutup", _close])
-	var text := "Pesan terbaru:\n"
+	var text = "Pesan terbaru:\n"
 	for m in S.msgs.slice(0, 3):
 		text += "%s: %s\n" % [m.from, m.text]
 	ui.dialog("HP", text, opts)
@@ -1091,7 +1091,7 @@ func _staff(id: String) -> void:
 	if id != "ucok":
 		_note("Anak buah", G.order(id))
 		return
-	var opts := []
+	var opts = []
 	for l in G.S.loans:
 		if l.state != "jalan":
 			opts.append(["Tagih %s (%s)" % [G.info(l.i).name, G.rp(G.owe(l))], func(): _note("Anak buah", G.order("ucok", l.i))])
@@ -1100,7 +1100,7 @@ func _staff(id: String) -> void:
 
 func _contact(i: int) -> void:
 	var f: int = G.S.tier * 16 + i
-	var opts := []
+	var opts = []
 	for a in G.phone_actions(f):
 		opts.append([a[1], func(): _note(G.info(f).name, G.phone(f, a[0])), not G.S.used.has(a[0] + str(f))])
 	opts.append(["Kembali", _menu_hp])
@@ -1139,7 +1139,7 @@ func _on_action() -> void:
 
 func _find_target() -> void:
 	target = {}
-	var best := 1.9
+	var best = 1.9
 	for i in doors.size():
 		var d: float = player.position.distance_to(doors[i])
 		if d < best:
@@ -1157,7 +1157,7 @@ func _find_target() -> void:
 # waktu berjalan: 1 detik nyata = 1,5 menit di permainan
 func _clock_tick(dt: float, moving: bool) -> void:
 	var S: Dictionary = G.S
-	var minutes := dt * 1.5
+	var minutes = dt * 1.5
 	S.time += minutes
 	if moving:
 		S.energy = maxf(0, S.energy - dt * 0.22 * G.weather().drain)
@@ -1168,12 +1168,12 @@ func _clock_tick(dt: float, moving: bool) -> void:
 	for m in G.tick_tasks():
 		ui.say(m)
 		_play("uang")
-	var az := G.azab_tick(1.0)
+	var az = G.azab_tick(1.0)
 	if az.size():
 		_play("petir")
 		_note(az[0], az[1])
 	elif S.energy <= 0:
-		var lost := G.cut(0.1, 0)
+		var lost = G.cut(0.1, 0)
 		_note("Pingsan", "Kamu pingsan kelelahan. Uang " + G.rp(lost) + " hilang. Makanlah teratur.")
 		S.energy = 40.0
 	elif S.time >= 1380:
@@ -1182,14 +1182,14 @@ func _clock_tick(dt: float, moving: bool) -> void:
 
 func _daylight() -> void:
 	var t: float = G.S.time if not G.S.is_empty() else 480.0
-	var night := clampf((t - 1020.0) / 140.0, 0.0, 1.0)
+	var night = clampf((t - 1020.0) / 140.0, 0.0, 1.0)
 	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
-	var dusk := clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
+	var dusk = clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
 	sun.light_energy = lerpf(1.25, 0.28, night) * (1.0 - 0.45 * w.cloud)
 	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
 	env.ambient_light_color = Color("#cfe0f5").lerp(Color("#6472ad"), night)
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
-	var bulb := _mat("bulb")
+	var bulb = _mat("bulb")
 	bulb.emission_energy_multiplier = 0.1 + night * 2.2
 	rain.emitting = w.rain > 0
 	rain.position = player.position + Vector3(0, 9, 0)
@@ -1207,14 +1207,14 @@ func _process(dt: float) -> void:
 	var playing: bool = active and not ui.modal.visible
 	var dir: Vector2 = ui.joy + Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	dir = dir.limit_length(1.0)
-	var moving := playing and dir.length() > 0.12
+	var moving = playing and dir.length() > 0.12
 	if moving:
 		var speed: float = 3.4 * [1.0, 1.25, 1.5, 1.7][G.S.up.kendaraan]
-		var step := Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, -0.76) * speed * dt
-		var nx := player.position + Vector3(step.x, 0, 0)
+		var step = Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, -0.76) * speed * dt
+		var nx = player.position + Vector3(step.x, 0, 0)
 		if not _blocked(nx):
 			player.position.x = nx.x
-		var nz := player.position + Vector3(0, 0, step.z)
+		var nz = player.position + Vector3(0, 0, step.z)
 		if not _blocked(nz):
 			player.position.z = nz.z
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(step.x, step.z), 1.0 - exp(-10.0 * dt))

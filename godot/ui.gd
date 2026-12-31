@@ -2,9 +2,9 @@ class_name Antarmuka
 extends CanvasLayer
 # HUD, tombol sentuh, joystick, dan jendela dialog.
 
-var joy := Vector2.ZERO
-var joy_id := -1
-var joy_from := Vector2.ZERO
+var joy = Vector2.ZERO
+var joy_id = -1
+var joy_from = Vector2.ZERO
 var joy_base: Panel
 var joy_knob: Panel
 var money: Label
@@ -17,11 +17,11 @@ var modal: Control
 var title: Label
 var body: Label
 var list: VBoxContainer
-var toast_time := 0.0
+var toast_time = 0.0
 const EMAS := Color("#ffcf4d")
 
 func style(c: Color, radius := 16, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
+	var s = StyleBoxFlat.new()
 	s.bg_color = c
 	s.set_corner_radius_all(radius)
 	s.set_content_margin_all(10)
@@ -31,7 +31,7 @@ func style(c: Color, radius := 16, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	return s
 
 func button(text: String, cb: Callable, size := 24, color := Color("#7a3b16")) -> Button:
-	var b := Button.new()
+	var b = Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -44,7 +44,7 @@ func button(text: String, cb: Callable, size := 24, color := Color("#7a3b16")) -
 	return b
 
 func label(size: int, color := Color.WHITE) -> Label:
-	var l := Label.new()
+	var l = Label.new()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03))
@@ -54,8 +54,8 @@ func label(size: int, color := Color.WHITE) -> Label:
 
 func place(c: Control, preset: int, offset: Vector2, size: Vector2) -> Control:
 	c.set_anchors_preset(preset)
-	var ax := c.anchor_left
-	var ay := c.anchor_top
+	var ax = c.anchor_left
+	var ay = c.anchor_top
 	add_child(c)
 	c.offset_left = offset.x - size.x * ax
 	c.offset_top = offset.y - size.y * ay
@@ -64,7 +64,7 @@ func place(c: Control, preset: int, offset: Vector2, size: Vector2) -> Control:
 	return c
 
 func build(menus: Array, on_action: Callable) -> void:
-	var card := Panel.new()
+	var card = Panel.new()
 	card.add_theme_stylebox_override("panel", style(Color(0.16, 0.09, 0.04, 0.85), 18, EMAS))
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	place(card, Control.PRESET_TOP_LEFT, Vector2(14, 10), Vector2(410, 108))
@@ -77,7 +77,7 @@ func build(menus: Array, on_action: Callable) -> void:
 	fps = label(18)
 	place(fps, Control.PRESET_CENTER_BOTTOM, Vector2(0, -14), Vector2(120, 24))
 	for i in menus.size():
-		var b := button(menus[i][0], menus[i][1], 24)
+		var b = button(menus[i][0], menus[i][1], 24)
 		place(b, Control.PRESET_TOP_LEFT, Vector2(14, 134 + i * 62), Vector2(132, 54))
 	action = button("", on_action, 26, Color("#b8561b"))
 	place(action, Control.PRESET_BOTTOM_RIGHT, Vector2(-20, -24), Vector2(300, 96))
@@ -98,7 +98,7 @@ func _build_modal() -> void:
 	modal.color = Color(0, 0, 0, 0.45)
 	modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(modal)
-	var box := PanelContainer.new()
+	var box = PanelContainer.new()
 	box.add_theme_stylebox_override("panel", style(Color(0.2, 0.11, 0.05, 0.97), 24, EMAS))
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 190
@@ -106,14 +106,14 @@ func _build_modal() -> void:
 	box.offset_top = 24
 	box.offset_bottom = -24
 	modal.add_child(box)
-	var v := VBoxContainer.new()
+	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	box.add_child(v)
 	title = label(32, EMAS)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(title)
-	var scroll := ScrollContainer.new()
+	var scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
@@ -135,7 +135,7 @@ func dialog(head: String, text: String, options: Array) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_child(body)
 	for o in options:
-		var b := button(o[0], o[1], 24)
+		var b = button(o[0], o[1], 24)
 		b.custom_minimum_size = Vector2(0, 56)
 		b.disabled = o.size() > 2 and not o[2]
 		list.add_child(b)
@@ -155,7 +155,7 @@ func _process(dt: float) -> void:
 	toast.visible = toast_time > 0 and not modal.visible
 
 func _circle(d: float, c: Color) -> Panel:
-	var p := Panel.new()
+	var p = Panel.new()
 	p.size = Vector2(d, d)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", style(c, int(d / 2), EMAS))

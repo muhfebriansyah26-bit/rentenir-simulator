@@ -19,7 +19,7 @@ func clamp100(v) -> float: return clampf(roundf(v), 0, 100)
 func bulat(v) -> float: return roundf(v / 50000.0) * 50000.0
 func rp(v) -> String:
 	var a: float = absf(v)
-	var s := "-" if v < 0 else ""
+	var s = "-" if v < 0 else ""
 	if a >= 1e9: return s + "Rp" + ("%.2f" % (a / 1e9)).replace(".", ",") + " M"
 	if a >= 1e6: return s + "Rp" + ("%.2f" % (a / 1e6)).replace(".", ",") + " jt"
 	return s + "Rp" + str(int(roundf(a / 1000.0))) + " rb"
@@ -32,9 +32,9 @@ func gen_day(prev: String) -> Dictionary:
 	return {"a": a, "b": a if randf() < 0.35 else pick(D.LATER[a]), "at": roundf(rnd(690, 900))}
 
 func fresh() -> void:
-	var up := {}
+	var up = {}
 	for u in D.UPG: up[u.id] = 0
-	var folk := []
+	var folk = []
 	for i in D.FOLK.size(): folk.append({"i": i, "trust": 60.0, "gone": false, "ask": null, "took": {}})
 	S = {"day": 1, "time": 420.0, "cash": 1e6, "heat": 0.0, "rep": 50.0, "rank": 0, "tier": 0, "up": up, "loans": [], "debt": null, "minus": 0,
 		"bribes": 0, "over": "", "folk": folk, "story": {"step": 0, "done": false}, "daily": [], "gudang": [], "uid": 0, "used": {}, "tasks": [],
@@ -45,7 +45,7 @@ func fresh() -> void:
 	make_daily()
 
 func save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f = FileAccess.open(SAVE, FileAccess.WRITE)
 	if f: f.store_string(var_to_str(S))
 
 func load_save() -> bool:
@@ -69,11 +69,11 @@ func loan_of(i: int):
 	return null
 func owe(l) -> float: return roundf(l.amt * (1 + l.rate / 100.0 * (1 + l.late * 0.5)))
 func receivable() -> float:
-	var a := 0.0
+	var a = 0.0
 	for l in S.loans: a += l.amt
 	return a
 func wealth() -> float:
-	var g := 0.0
+	var g = 0.0
 	for x in S.gudang: g += x.v * 0.8
 	return S.cash + receivable() + g - (S.debt.pay if S.debt else 0.0)
 func daily_cost() -> float: return roundf(rank().cost * [1, 1.2, 1.35, 1.5][S.up.anak])
@@ -100,7 +100,7 @@ func free_folk() -> Array:
 
 func make_asks() -> void:
 	for p in S.folk: p.ask = null
-	var pool := free_folk()
+	var pool = free_folk()
 	var n: int = 4 + S.up.kantor + (1 if S.rep >= 70 else 0) - (1 if S.rep < 20 else 0)
 	while n > 0 and pool.size() > 0:
 		var p: Dictionary = pool.pop_at(randi() % pool.size())
@@ -117,10 +117,10 @@ func lose(p: Dictionary, why: String) -> String:
 func lend(i: int, rate: int) -> String:
 	var p: Dictionary = S.folk[i]
 	if p.ask == null: return ""
-	var a := info(i)
+	var a = info(i)
 	var q: Dictionary = p.ask
 	if q.amt > S.cash: return "Uang tunaimu tidak cukup."
-	var base := 0.0
+	var base = 0.0
 	if rate == 30: base = 0.3 if p.trust < 45 else 0.06
 	if rate == 50: base = (0.45 if a.risk < 0.2 else 0.2) + (0.3 if p.trust < 45 else 0.0)
 	var refuse: float = maxf(0.0, base * (0.3 if q.need else 1.0) - S.up.tampil * 0.035)
@@ -154,7 +154,7 @@ func lend(i: int, rate: int) -> String:
 
 func settle(l: Dictionary) -> String:
 	var p: Dictionary = S.folk[l.i]
-	var v := owe(l)
+	var v = owe(l)
 	var n: String = info(l.i).name
 	S.cash += v
 	S.loans.erase(l)
@@ -165,7 +165,7 @@ func settle(l: Dictionary) -> String:
 func visit_due(i: int) -> String:
 	var l = loan_of(i)
 	if l == null or l.state != "tempo": return ""
-	var a := info(i)
+	var a = info(i)
 	var extra: float = {20: 0.0, 30: 0.03, 50: 0.12}[int(l.rate)]
 	var chance: float = minf(0.85, a.risk + extra + l.late * 0.1 + (S.day - l.due) * 0.12 - (0.02 if S.up.buku == 2 else 0.0) + (0.08 if weather_id() == "badai" else 0.0) - l.remind)
 	if randf() < chance:
@@ -178,7 +178,7 @@ func collect(i: int, how: String) -> String:
 	var l = loan_of(i)
 	if l == null: return ""
 	var p: Dictionary = S.folk[i]
-	var a := info(i)
+	var a = info(i)
 	var bonus: float = [0, 0, 0.15, 0.25][S.up.anak]
 	if how == "baik":
 		if randf() < 0.45 + bonus - a.risk * 0.4:
@@ -216,14 +216,14 @@ func goods_of(i: int) -> Array:
 	var p: Dictionary = S.folk[i]
 	var k: float = rank().max
 	var own: String = info(i).item
-	var list := [["jaminan", own.substr(0, 1).to_upper() + own.substr(1), "", 0.55]]
-	var used := {}
+	var list = [["jaminan", own.substr(0, 1).to_upper() + own.substr(1), "", 0.55]]
+	var used = {}
 	for x in pool:
 		if x[0] in ["tv", "kipas", "kasur"]:
 			used[x[0]] = true
 			list.append(x)
-	var n := 0
-	var add := 0
+	var n = 0
+	var add = 0
 	while add < 3 and n < 60:
 		var x: Array = pool[(i * 5 + n * n + n * 2) % pool.size()]
 		n += 1
@@ -231,7 +231,7 @@ func goods_of(i: int) -> Array:
 		used[x[0]] = true
 		add += 1
 		list.append(x)
-	var out := []
+	var out = []
 	for x in list:
 		if p.took.has(x[0]) and S.day - p.took[x[0]] < 10: continue
 		out.append({"id": x[0], "n": x[1], "v": maxf(50000, bulat(k * x[3] * 1.5))})
@@ -242,9 +242,9 @@ func stubborn(i: int) -> bool: return info(i).risk >= 0.18 or S.folk[i].trust < 
 func seize(i: int, ids: Array, force: bool) -> Dictionary:
 	var l = loan_of(i)
 	var p: Dictionary = S.folk[i]
-	var a := info(i)
+	var a = info(i)
 	if l == null or l.state == "jalan": return {"msg": ""}
-	var items := goods_of(i).filter(func(x): return x.id in ids)
+	var items = goods_of(i).filter(func(x): return x.id in ids)
 	if items.is_empty(): return {"msg": "Tidak ada barang."}
 	if not force and stubborn(i) and randf() < 0.95 - S.up.anak * 0.12:
 		trust(p, -5)
@@ -266,8 +266,8 @@ func seize(i: int, ids: Array, force: bool) -> Dictionary:
 		rep(-3)
 		trust(p, -20)
 		sin_(4)
-	var v := 0.0
-	var names := []
+	var v = 0.0
+	var names = []
 	for x in items:
 		p.took[x.id] = S.day
 		v += x.v
@@ -275,7 +275,7 @@ func seize(i: int, ids: Array, force: bool) -> Dictionary:
 		S.gudang.append({"uid": S.uid, "i": i, "id": x.id, "n": x.n, "v": x.v, "day": S.day})
 		names.append(x.n)
 	stat("sita")
-	var o := owe(l)
+	var o = owe(l)
 	var m: String = ("Barang diambil paksa: " if force else "Barang diserahkan: ") + ", ".join(names) + " (taksiran " + rp(v) + ")."
 	if v >= o * 0.95:
 		S.loans.erase(l)
@@ -289,7 +289,7 @@ func seize(i: int, ids: Array, force: bool) -> Dictionary:
 	return {"msg": m}
 
 func sell_good(g: Dictionary) -> String:
-	var v := bulat(g.v * rnd(0.85, 1.05))
+	var v = bulat(g.v * rnd(0.85, 1.05))
 	S.gudang.erase(g)
 	S.cash += v
 	return g.n + " terjual " + rp(v) + "."
@@ -309,7 +309,7 @@ func phone_actions(i: int) -> Array:
 	var p: Dictionary = S.folk[i]
 	var l = loan_of(i)
 	if p.gone: return [["balik", "Ajak kembali"]]
-	var out := [["kabar", "Tanya kabar"]]
+	var out = [["kabar", "Tanya kabar"]]
 	if l == null and p.ask == null: out.append(["tawar", "Tawarkan pinjaman"])
 	if l != null:
 		if l.state == "tempo": out.append(["transfer", "Minta transfer"])
@@ -325,7 +325,7 @@ func phone(i: int, id: String) -> String:
 	stat("call")
 	var p: Dictionary = S.folk[i]
 	var l = loan_of(i)
-	var a := info(i)
+	var a = info(i)
 	match id:
 		"kabar":
 			trust(p, 4)
@@ -382,11 +382,11 @@ func order(id: String, i := -1) -> String:
 	return ""
 
 func tick_tasks() -> Array:
-	var out := []
+	var out = []
 	for t in S.tasks.duplicate():
 		if S.time < t.at: continue
 		S.tasks.erase(t)
-		var m := ""
+		var m = ""
 		if t.who == "ucok":
 			var l = loan_of(t.i)
 			if l == null: continue
@@ -396,8 +396,8 @@ func tick_tasks() -> Array:
 				l.since = S.day
 				m = info(t.i).name + " belum bisa membayar."
 		elif t.who == "siska":
-			var pool := free_folk()
-			var names := []
+			var pool = free_folk()
+			var names = []
 			while names.size() < 2 and pool.size() > 0:
 				var p: Dictionary = pool.pop_at(randi() % pool.size())
 				p.ask = new_ask(null)
@@ -435,13 +435,13 @@ func buy(id: String) -> String:
 func needs() -> Array:
 	var r: int = S.rank + 1
 	if r >= D.RANKS.size(): return []
-	var out := [["Cerita: " + D.STORY[S.rank].t, S.story.done], ["Kekayaan " + rp(D.RANKS[r].at), wealth() >= D.RANKS[r].at]]
+	var out = [["Cerita: " + D.STORY[S.rank].t, S.story.done], ["Kekayaan " + rp(D.RANKS[r].at), wealth() >= D.RANKS[r].at]]
 	var req: Dictionary = D.REQ[r]
 	for id in req: out.append([up_def(id).lv[int(req[id])][0], S.up[id] >= req[id]])
 	return out
 
 func can_promote() -> bool:
-	var n := needs()
+	var n = needs()
 	return n.size() > 0 and n.all(func(x): return x[1])
 
 func promote() -> String:
@@ -462,7 +462,7 @@ func promote() -> String:
 
 # ---------- cerita, urusan harian, misi ----------
 func make_daily() -> void:
-	var pool := []
+	var pool = []
 	for d in D.DAILY: pool.append(d.id)
 	S.daily = []
 	while S.daily.size() < 2 and pool.size() > 0:
@@ -478,16 +478,16 @@ func place_name(at) -> String:
 	return info(S.tier * 16 + int(at)).name
 
 func quests() -> Array:
-	var list := []
+	var list = []
 	if not S.story.done: list.append(["story", -1, D.STORY[S.rank], S.story])
 	for k in S.daily.size():
 		if not S.daily[k].done: list.append(["daily", k, daily_def(S.daily[k].id), S.daily[k]])
-	var out := []
+	var out = []
 	for e in list:
 		var q: Dictionary = e[2].s[e[3].step]
 		var at = q.at if q.at is String else int(q.at)
 		var h = q.get("h")
-		var nm := place_name(at)
+		var nm = place_name(at)
 		var other: String = info(S.tier * 16 + 6).name
 		out.append({"kind": e[0], "k": e[1], "t": e[2].t, "at": at, "len": e[2].s.size(),
 			"obj": str(q.obj).replace("{n}", nm).replace("{m}", other), "say": str(q.say).replace("{n}", nm).replace("{m}", other),
@@ -500,7 +500,7 @@ func quest_money(e: Dictionary) -> float: return roundf(e.get("u", 0) * rank().c
 func quest_do(q: Dictionary, c: int) -> String:
 	var o: Array = q.ch[c]
 	var e: Dictionary = o[2]
-	var money := quest_money(e)
+	var money = quest_money(e)
 	if money < 0 and S.cash < -money: return "Uang tidak cukup."
 	S.cash += money
 	rep(e.get("rep", 0))
@@ -533,7 +533,7 @@ func mission_value(k: String) -> float:
 	return S.st.get(k, 0)
 
 func check_missions() -> Array:
-	var got := []
+	var got = []
 	var list: Array = D.MISSIONS[S.rank]
 	for j in list.size():
 		var m: Array = list[j]
@@ -546,7 +546,7 @@ func check_missions() -> Array:
 # ---------- Bos Besar, polisi, azab, sedekah ----------
 func borrow() -> String:
 	if S.debt: return "Utangmu belum lunas."
-	var v := bulat(rank().max * 2)
+	var v = bulat(rank().max * 2)
 	S.cash += v
 	S.debt = {"pay": bulat(v * 1.3), "due": S.day + 7}
 	return "Bos Besar meminjamkan " + rp(v) + ". Kembalikan " + rp(S.debt.pay) + " dalam 7 hari."
@@ -560,7 +560,7 @@ func repay() -> String:
 func raid_due() -> bool: return S.heat >= 100 or (S.heat >= 65 and randf() < 0.3)
 func bribe_cost(n: int) -> float: return bulat(maxf(300000, wealth() * D.BRIBES[n][1]) * (1 + S.bribes * 0.25))
 func bribe(n: int) -> String:
-	var c := bribe_cost(n)
+	var c = bribe_cost(n)
 	if S.cash < c: return ""
 	S.cash -= c
 	sin_(10)
@@ -572,7 +572,7 @@ func bribe(n: int) -> String:
 	if S.heat >= 80:
 		S.over = "Suapmu ditolak dan direkam. Kamu ditangkap."
 		return S.over
-	var f := bulat(S.cash * 0.5)
+	var f = bulat(S.cash * 0.5)
 	S.cash -= f
 	S.heat = 80.0
 	return "Polisinya jujur! Uang suap disita dan kamu didenda " + rp(f) + ". Sekali lagi tertangkap, tamat."
@@ -581,21 +581,21 @@ func surrender() -> String:
 	if S.heat >= 80:
 		S.over = "Bukti terlalu banyak. Kamu ditangkap."
 		return S.over
-	var f := bulat(S.cash * 0.35)
+	var f = bulat(S.cash * 0.35)
 	S.cash -= f
 	S.heat = 25.0
 	return "Kamu kooperatif dan didenda " + rp(f) + "."
 
 func do_azab(why: String) -> Array:
-	var list := ["copet", "copet", "copet", "jatuh", "sakit", "palsu", "anjing", "kebakaran", "gosip"]
+	var list = ["copet", "copet", "copet", "jatuh", "sakit", "palsu", "anjing", "kebakaran", "gosip"]
 	if weather().rain > 0: list.append_array(["petir", "petir"])
 	if S.cash < 100000: list = list.slice(3)
 	var id: String = pick(list)
 	S.azabN += 1
 	sin_(-8)
-	var title := ""
-	var text := ""
-	var e := func(n: float): S.energy = maxf(5, S.energy - n)
+	var title = ""
+	var text = ""
+	var e = func(n: float): S.energy = maxf(5, S.energy - n)
 	match id:
 		"copet":
 			title = "Dicopet!"
@@ -639,7 +639,7 @@ func azab_tick(minutes: float) -> Array:
 
 func sedekah_cost(n: int) -> float: return maxf(D.SEDEKAH[n][2], roundf(maxf(0, wealth()) * D.SEDEKAH[n][1] / 5000.0) * 5000.0)
 func sedekah(n: int) -> String:
-	var c := sedekah_cost(n)
+	var c = sedekah_cost(n)
 	if S.cash < c: return "Uang tidak cukup."
 	S.cash -= c
 	sin_(-D.SEDEKAH[n][3])
@@ -673,10 +673,10 @@ func pay_sem() -> String:
 	return "Semester " + str(S.sem) + " lunas."
 
 func next_day() -> Array:
-	var news := []
+	var news = []
 	var over: float = S.cash - (D.CAP[S.up.brankas] if D.CAP[S.up.brankas] != null else 1e18)
 	if over > 0 and not S.guard and randf() < [0.4, 0.3, 0.15][S.up.rumah]:
-		var f := bulat(over * rnd(0.25, 0.6))
+		var f = bulat(over * rnd(0.25, 0.6))
 		if f > 0:
 			S.cash -= f
 			news.append("MALING! " + rp(f) + " yang tidak muat di brankas raib.")
@@ -697,7 +697,7 @@ func next_day() -> Array:
 	sin_(-3)
 	heat(-2 - S.up.hukum * 3 - (5 if S.up.koperasi else 0))
 	for l in S.loans.duplicate():
-		var a := info(l.i)
+		var a = info(l.i)
 		if l.state == "nunggak" and S.day - l.since >= 3:
 			S.loans.erase(l)
 			news.append(a.name + " kabur membawa uangmu. " + lose(S.folk[l.i], "hilang."))
@@ -711,12 +711,12 @@ func next_day() -> Array:
 			p.trust = 50
 			news.append(info(p.i).name + " kembali jadi pelanggan.")
 	if randf() < 0.14:
-		var ev := randi() % 3
+		var ev = randi() % 3
 		if ev == 0:
 			rep(6)
 			news.append("Seorang nasabah memujimu di warung kopi.")
 		elif ev == 1:
-			var f := bulat(rank().max * 0.5)
+			var f = bulat(rank().max * 0.5)
 			S.cash += f
 			news.append("Arisanmu cair! Dapat " + rp(f) + ".")
 		else:
