@@ -50,7 +50,7 @@ func _ready() -> void:
 			doors.append(Vector3(cx - 0.55, 0, row * U + 0.55))
 		for x in ([0.4, 8.4] if row == 18 else [0.4, 6.4, 8.4, 16.2]):
 			_palm(x * U, (row - 1.0) * U) if int(x * 10) % 3 else _banana(x * U, (row - 1.0) * U)
-		_stall(25.8, row * U - 0.6, r)
+		_stall(25.8, row * U + 0.08, r)
 		_pole(20.4, row * U - 0.4)
 		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
 	_village()
@@ -66,7 +66,7 @@ func _ready() -> void:
 	for i in 11:
 		var w = _person(1 + i % (PEOPLE.size() - 1))
 		var row: int = ROWS[i % ROWS.size()]
-		var z = row * U + (0.35 if i % 2 == 0 else 2.65)
+		var z = row * U + (2.55 if i % 2 == 0 else 2.8)
 		w.position = Vector3(rng.randf_range(2, 42), 0, z)
 		walkers.append({"node": w, "dir": 1.0 if i % 2 == 0 else -1.0, "speed": rng.randf_range(0.7, 1.2), "phase": rng.randf() * TAU})
 	_animals()
@@ -463,8 +463,8 @@ func _village() -> void:
 		_house(-6.0 + i * 7.2 if i < 4 else 3.0 + i * 6.4, 67.0, i + 2)
 	# lapak bernama
 	for r in ROWS.size():
-		_text(["BAKSO CAK MAN", "ES CENDOL DAWET", "SATE MADURA", "ANGKRINGAN"][r], Vector3(25.8, 1.82, ROWS[r] * U - 0.18), 30, Color("#fff3b0"))
-		spots.append({"pos": Vector3(25.8, 0, ROWS[r] * U + 0.5), "kind": "lapak", "menu": ["bakso", "cendol", "sate", "kopi"][r], "label": ["Beli bakso", "Beli cendol", "Beli sate", "Ngopi di angkringan"][r]})
+		_text(["BAKSO CAK MAN", "ES CENDOL DAWET", "SATE MADURA", "ANGKRINGAN"][r], Vector3(25.8, 1.82, ROWS[r] * U + 0.5), 30, Color("#fff3b0"))
+		spots.append({"pos": Vector3(25.8, 0, ROWS[r] * U + 1.15), "kind": "lapak", "menu": ["bakso", "cendol", "sate", "kopi"][r], "label": ["Beli bakso", "Beli cendol", "Beli sate", "Ngopi di angkringan"][r]})
 	spots.append({"pos": Vector3(18.0, 0, 54.3), "kind": "warung", "label": "Warung Bu Marni"})
 	spots.append({"pos": Vector3(44.5, 0, 39.8), "kind": "rumah", "label": "Masuk rumah"})
 	spots.append({"pos": Vector3(44.0, 0, 53.9), "kind": "masjid", "label": "Masjid (sedekah)"})
