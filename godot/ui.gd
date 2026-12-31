@@ -242,6 +242,7 @@ func dialog(head: String, text: String, options: Array) -> void:
 	for o in opsi:
 		var b = button(o[0], o[1], 21)
 		b.custom_minimum_size = Vector2(0, 56)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.disabled = o.size() > 2 and not o[2]
 		list.add_child(b)
 	modal.visible = true

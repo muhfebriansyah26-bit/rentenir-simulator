@@ -129,6 +129,7 @@ func _shot() -> void:
 	cam_zoom = 1.0
 	ui.phone.beranda()
 	await _snap(out.replace(".png", "_hp.png"), 20)
+	G.S.chat = {0: [[true, "Apa kabar? Sehat semua di rumah?"], [false, "Alhamdulillah sehat. Makasih sudah diperhatikan."]]}
 	ui.phone.ruang(0)
 	await _snap(out.replace(".png", "_chat.png"), 20)
 	S_night()
