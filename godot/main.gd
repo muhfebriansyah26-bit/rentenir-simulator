@@ -229,6 +229,12 @@ func _add(mesh: Mesh, m: Material, at: Transform3D) -> void:
 	if not tools.has(m):
 		var st = SurfaceTool.new()
 		tools[m] = st
+	# mesh tanpa indeks harus diberi indeks dulu, kalau tidak hilang saat digabung dengan kotak
+	if mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] == null:
+		var t = SurfaceTool.new()
+		t.create_from(mesh, 0)
+		t.index()
+		mesh = t.commit()
 	tools[m].append_from(mesh, 0, at)
 
 func _flush() -> void:
