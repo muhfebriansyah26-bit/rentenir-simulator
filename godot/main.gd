@@ -400,11 +400,11 @@ func _village() -> void:
 		_box(Vector3(0.75, 1.7, 0.08), Vector3(41.8 + i * 1.1, 0.95, 52.52), _mat("mdoor", Color("#176846")))
 	_text("Masjid Al-Ikhlas", Vector3(44.0, 2.5, 52.56), 50, Color("#14603f"))
 	walls.append(Rect2(41.0, 47.9, 7.0, 4.8))
-	var k = 1
+	var urut = 1
 	for row in ROWS:
 		for x in ([9.0, -3.5, -10.0, 53.0] if row >= 13 else [9.0, 18.0, 33.0, -3.5, -10.0, 45.0, 53.0]):
-			_house(x, row * U - 0.8, k)
-			k += 1
+			_house(x, row * U - 0.8, urut)
+			urut += 1
 		for i in 9:
 			var px: float = -6.0 + i * 6.4 + rng.randf_range(-1.0, 1.0)
 			if px > 19.0 and px < 26.0:
