@@ -32,6 +32,10 @@ var active = false
 var muted = false
 var clock = 0.0
 var near_cam = false
+var cam_yaw = -0.76
+var cam_zoom = 1.0
+var cam_lift = 1.0
+var gait = 0.0
 
 func _ready() -> void:
 	rng.seed = 7
@@ -80,7 +84,7 @@ func _ready() -> void:
 	_rain()
 	ui = Antarmuka.new()
 	add_child(ui)
-	ui.build([["Misi", _menu_misi], ["HP", _menu_hp], ["Toko", _menu_toko], ["Gudang", _menu_gudang], ["Menu", _menu_utama]], _on_action)
+	ui.build([["Misi", _menu_misi, "misi"], ["HP", _menu_hp, "hp"], ["Toko", _menu_toko, "toko"], ["Gudang", _menu_gudang, "gudang"], ["Menu", _menu_utama, "menu"]], _on_action, self)
 	player.position = Vector3(16.0, 0, 55.4)
 	_camera()
 	if OS.get_environment("RS_TEST") != "":
@@ -114,6 +118,19 @@ func _shot() -> void:
 			_door(i)
 			break
 	await _snap(out.replace(".png", "_dialog.png"), 20)
+	ui.close()
+	for w in walkers:
+		w.erase("pose")
+	player.position = Vector3(19.5, 0, 55.2)
+	cam_yaw = 1.9
+	cam_zoom = 0.45
+	await _snap(out.replace(".png", "_putar.png"), 40)
+	cam_yaw = -0.76
+	cam_zoom = 1.0
+	ui.phone.beranda()
+	await _snap(out.replace(".png", "_hp.png"), 20)
+	ui.phone.ruang(0)
+	await _snap(out.replace(".png", "_chat.png"), 20)
 	S_night()
 	ui.close()
 	for w in walkers:
@@ -179,12 +196,18 @@ func _selftest() -> void:
 			assert(G.load_save())
 		print("uji game ", game, " hari ", G.S.day, " level ", G.S.rank + 1, " tunai ", G.rp(G.S.cash), " tamat=", G.S.over)
 	# semua jendela dibuka sekali
+	_check_gait()
 	G.fresh()
+	active = true
+	_refresh()
 	for f: Callable in [_menu_misi, _menu_hp, _menu_toko, _menu_gudang, _menu_utama, _warung, _rumah, _masjid, _pos, _title]:
+		f.call()
+	G.S.up.anak = 3
+	for f: Callable in [ui.phone.beranda, ui.phone.obrolan, ui.phone.bank, ui.phone.anak_buah, ui.phone.pilih_tagih, ui.phone.makan, ui.phone.kabar]:
 		f.call()
 	for i in 16:
 		_door(i)
-		_contact(i)
+		ui.phone.ruang(i)
 	print("UJI SELESAI")
 	get_tree().quit()
 
@@ -776,7 +799,7 @@ func _bone(sk: Skeleton3D, name_: String, turns: Array) -> void:
 		q = Quaternion(axis, turn[1]) * q
 	sk.set_bone_pose_rotation(b, q)
 
-func _animate(p: Node3D, moving: bool, phase: float) -> void:
+func _animate(p: Node3D, moving: bool, phase: float, run := 0.0) -> void:
 	var sk: Skeleton3D = p.get_meta("sk")
 	var side = p.global_transform.basis.x.normalized()
 	var fwd = p.global_transform.basis.z.normalized()
@@ -785,15 +808,17 @@ func _animate(p: Node3D, moving: bool, phase: float) -> void:
 	var s = sin(phase) * go
 	var t: float = clock + p.get_index() * 1.7
 	var breathe = sin(t * 1.7) * 0.015
-	p.position.y = absf(cos(phase)) * 0.035 * go
-	_bone(sk, "Bip01 Spine", [[side, 0.05 * go + breathe], [up, s * 0.06]])
+	p.position.y = absf(cos(phase)) * lerpf(0.03, 0.07, run) * go
+	_bone(sk, "Bip01 Spine", [[side, (0.04 + 0.16 * run) * go + breathe], [up, s * 0.06]])
 	_bone(sk, "Bip01 Spine2", [[up, -s * 0.09], [side, breathe]])
-	_bone(sk, "Bip01 Head", [[up, sin(t * 0.43) * 0.3 * (1.0 - go)], [side, sin(t * 0.71) * 0.04]])
+	_bone(sk, "Bip01 Head", [[up, sin(t * 0.43) * 0.3 * (1.0 - go)], [side, sin(t * 0.71) * 0.04 - 0.1 * run * go]])
 	for limb in [["L", 1.0], ["R", -1.0]]:
 		var n: String = limb[0]
 		var k: float = limb[1]
-		var hip: float = -s * k * 0.42
-		var knee: float = (0.08 + maxf(0.0, -cos(phase) * k) * 0.95) * go
+		# sudut pinggul negatif berarti paha ke depan
+		var hip: float = -s * k * lerpf(0.42, 0.68, run) - 0.08 * run * go
+		# cos(phase) * k > 0 berarti kaki ini sedang bergerak ke depan, jadi diangkat
+		var knee: float = (0.06 + maxf(0.0, cos(phase) * k) * lerpf(0.95, 1.55, run) + 0.2 * run) * go
 		_bone(sk, "Bip01 %s Thigh" % n, [[side, hip]])
 		_bone(sk, "Bip01 %s Calf" % n, [[side, knee]])
 		_bone(sk, "Bip01 %s Foot" % n, [[side, -(hip + knee) * 0.6 * go]])
@@ -801,8 +826,37 @@ func _animate(p: Node3D, moving: bool, phase: float) -> void:
 		var fore = "Bip01 %s Forearm" % n
 		var out = side * signf((_at(sk, upper) - p.global_position).dot(side))
 		var swing = -s * k
-		_aim(sk, upper, fore, out * 0.16 + Vector3.DOWN + fwd * (swing * 0.35 + breathe))
-		_aim(sk, fore, "Bip01 %s Hand" % n, out * 0.06 + Vector3.DOWN + fwd * (0.16 + maxf(0.0, swing) * 0.45))
+		_aim(sk, upper, fore, out * 0.16 + Vector3.DOWN + fwd * (swing * lerpf(0.35, 0.65, run) + breathe))
+		_aim(sk, fore, "Bip01 %s Hand" % n, out * 0.06 + Vector3.DOWN + fwd * (0.16 + maxf(0.0, swing) * 0.45 + run * go * 1.1))
+
+# periksa otomatis: telapak harus terangkat saat maju dan menapak saat mundur
+func _check_gait() -> void:
+	var sk: Skeleton3D = player.get_meta("sk")
+	player.position = Vector3(16.0, 0, 55.4)
+	player.rotation.y = 0.7
+	var fwd = player.global_transform.basis.z.normalized()
+	for run in [0.0, 1.0]:
+		var naik = 0.0
+		var turun = 0.0
+		var lutut = 0.0
+		for n in ["L", "R"]:
+			var pos = []
+			for i in 25:
+				_animate(player, true, TAU * i / 24.0, run)
+				var kaki: Vector3 = _at(sk, "Bip01 %s Foot" % n) - player.global_position
+				var pinggul: Vector3 = _at(sk, "Bip01 %s Thigh" % n) - player.global_position
+				var betis: Vector3 = _at(sk, "Bip01 %s Calf" % n) - player.global_position
+				pos.append([kaki.dot(fwd), kaki.y])
+				lutut += betis.dot(fwd) - (pinggul.dot(fwd) + kaki.dot(fwd)) / 2.0
+			for i in 24:
+				var d: float = pos[i + 1][0] - pos[i][0]
+				var tinggi: float = (pos[i + 1][1] + pos[i][1]) / 2.0
+				if d > 0:
+					naik += tinggi * d
+				else:
+					turun -= tinggi * d
+		var baik = naik > turun and lutut > 0
+		print("GAIT %s lari=%d angkat_maju=%.3f angkat_mundur=%.3f lutut=%.2f" % ["OK" if baik else "SALAH", int(run), naik, turun, lutut])
 
 func _blocked(p: Vector3) -> bool:
 	for r in walls:
@@ -810,12 +864,38 @@ func _blocked(p: Vector3) -> bool:
 			return true
 	return p.x < -2 or p.x > 47 or p.z < -2 or p.z > 66
 
-func _camera() -> void:
-	var yaw = -0.76
-	var back = Vector3(sin(yaw), 0, cos(yaw))
-	var far_ = Vector2(5.2, 3.4) if near_cam else Vector2(12.5, 16.0)
-	cam.position = player.position + back * far_.x + Vector3.UP * far_.y
-	cam.look_at(player.position + Vector3.UP * (1.0 if near_cam else 0.6))
+# apakah pandangan dari kamera ke pemain terhalang bangunan
+func _covered(back: Vector3, jauh: float, tinggi: float) -> bool:
+	for i in range(1, 12):
+		var f = i / 12.0
+		var p: Vector3 = player.position + back * jauh * f
+		if 0.8 + tinggi * f > 4.3:
+			return false
+		for r in walls:
+			if r.grow(0.45).has_point(Vector2(p.x, p.z)):
+				return true
+	return false
+
+func _camera(dt := 1.0) -> void:
+	var back = Vector3(sin(cam_yaw), 0, cos(cam_yaw))
+	var jauh = 12.5 * cam_zoom
+	var tinggi = 16.0 * pow(cam_zoom, 1.2)
+	if near_cam:
+		jauh = 5.2
+		tinggi = 3.4
+	# kalau tertutup atap, kamera naik pelan-pelan
+	var perlu = 1.0
+	while perlu < 2.6 and not near_cam and _covered(back, jauh / sqrt(perlu), tinggi * perlu):
+		perlu += 0.2
+	cam_lift = lerpf(cam_lift, perlu, minf(1.0, dt * 5.0))
+	cam.position = player.position + back * jauh / sqrt(cam_lift) + Vector3.UP * tinggi * cam_lift
+	cam.look_at(player.position + Vector3.UP * (1.0 if near_cam or cam_zoom < 0.5 else 0.6))
+
+func _camera_input(dt: float) -> void:
+	cam_yaw = wrapf(cam_yaw - ui.geser * 0.008 + ui.tahan_putar * dt * 2.2 + Input.get_axis("ui_page_up", "ui_page_down") * dt * 2.0, -PI, PI)
+	cam_zoom = clampf(cam_zoom * ui.cubit * (1.0 + ui.tahan_zoom * dt * 1.3), 0.28, 1.9)
+	ui.geser = 0.0
+	ui.cubit = 1.0
 
 # ---------- jalannya permainan ----------
 func _title() -> void:
@@ -859,9 +939,8 @@ func _refresh() -> void:
 		ui.say(m)
 		_play("gong")
 	var S: Dictionary = G.S
-	ui.money.text = G.rp(S.cash)
-	ui.status.text = "Hari %d  ·  %s  ·  %s" % [S.day, G.jam(S.time), G.weather().n]
-	ui.sub.text = "%s  ·  Energi %d  ·  Nama %d  ·  Polisi %d  ·  Dosa %d" % [G.rank().n, int(S.energy), int(S.rep), int(S.heat), int(S.dosa)]
+	ui.hud(G.rp(S.cash), "Hari %d  ·  %s  ·  %s" % [S.day, G.jam(S.time), G.weather().n], G.rank().n,
+		{"energi": S.energy, "nama": S.rep, "polisi": S.heat, "dosa": S.dosa})
 	var quest_at = {}
 	for q in G.quests():
 		quest_at[q.at] = true
@@ -1088,50 +1167,11 @@ func _menu_gudang() -> void:
 func _menu_hp() -> void:
 	if not active: return
 	_play("klik")
-	var S: Dictionary = G.S
-	var opts = []
-	if not S.drop and S.sem < 8:
-		opts.append(["Bayar kuliah Dinda semester %d (%s), batas hari %d" % [S.sem + 1, G.rp(G.D.TUITION[S.sem]), S.semDue], func(): _note("Dinda", G.pay_sem()), S.cash >= G.D.TUITION[S.sem]])
-	if S.debt:
-		opts.append(["Lunasi Bos Besar (%s)" % G.rp(S.debt.pay), func(): _note("Bos Besar", G.repay()), S.cash >= S.debt.pay])
-	else:
-		opts.append(["Pinjam modal ke Bos Besar", func(): _note("Bos Besar", G.borrow())])
-	for w in G.D.STAFF:
-		if S.up.anak >= w.lv:
-			opts.append(["Suruh %s (%s)" % [w.n, w.job], func(): _staff(w.id), not S.used.has("staff" + w.id)])
-	for p in G.here():
-		var a = G.info(p.i)
-		var l = G.loan_of(p.i)
-		var st = "pergi" if p.gone else ("utang %s%s" % [G.rp(G.owe(l)), ", JATUH TEMPO" if l.state != "jalan" else ""] if l != null else ("butuh pinjaman" if p.ask != null else "-"))
-		opts.append(["%s · %s · percaya %d" % [a.name, st, int(p.trust)], func(): _contact(p.i - G.S.tier * 16)])
-	opts.append(["Tutup", _close])
-	var text = "Pesan terbaru:\n"
-	for m in S.msgs.slice(0, 3):
-		text += "%s: %s\n" % [m.from, m.text]
-	ui.dialog("HP", text, opts)
-
-func _staff(id: String) -> void:
-	if id != "ucok":
-		_note("Anak buah", G.order(id))
-		return
-	var opts = []
-	for l in G.S.loans:
-		if l.state != "jalan":
-			opts.append(["Tagih %s (%s)" % [G.info(l.i).name, G.rp(G.owe(l))], func(): _note("Anak buah", G.order("ucok", l.i))])
-	opts.append(["Batal", _close])
-	ui.dialog("Ucok", "Siapa yang harus ditagih?" if opts.size() > 1 else "Belum ada yang jatuh tempo.", opts)
-
-func _contact(i: int) -> void:
-	var f: int = G.S.tier * 16 + i
-	var opts = []
-	for a in G.phone_actions(f):
-		opts.append([a[1], func(): _note(G.info(f).name, G.phone(f, a[0])), not G.S.used.has(a[0] + str(f))])
-	opts.append(["Kembali", _menu_hp])
-	ui.dialog(G.info(f).name, G.info(f).job, opts)
+	ui.phone.beranda()
 
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 3", [
+	ui.dialog("Menu", "Versi Godot uji 4\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1139,8 +1179,9 @@ func _menu_utama() -> void:
 		["Bayangan: " + ("NYALA" if sun.shadow_enabled else "MATI"), func():
 			sun.shadow_enabled = not sun.shadow_enabled
 			_menu_utama()],
-		["Kamera: " + ("dekat" if near_cam else "drone"), func():
-			near_cam = not near_cam
+		["Kamera: atur ulang", func():
+			cam_yaw = -0.76
+			cam_zoom = 1.0
 			_close()],
 		["FPS: " + ("tampil" if ui.fps.visible else "sembunyi"), func():
 			ui.fps.visible = not ui.fps.visible
@@ -1173,7 +1214,7 @@ func _find_target() -> void:
 		if d < best:
 			best = d
 			target = sp
-	ui.action.visible = not target.is_empty() and not ui.modal.visible
+	ui.action.visible = not target.is_empty() and not ui.busy()
 	if ui.action.visible:
 		ui.action.text = target.label
 
@@ -1232,13 +1273,14 @@ func _daylight() -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
-	var playing: bool = active and not ui.modal.visible
+	var playing: bool = active and not ui.busy()
 	var dir: Vector2 = ui.joy + Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	dir = dir.limit_length(1.0)
 	var moving = playing and dir.length() > 0.12
+	var run = 0.0
 	if moving:
 		var speed: float = 3.4 * [1.0, 1.25, 1.5, 1.7][G.S.up.kendaraan]
-		var step = Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, -0.76) * speed * dt
+		var step = Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, cam_yaw) * speed * dt
 		var nx = player.position + Vector3(step.x, 0, 0)
 		if not _blocked(nx):
 			player.position.x = nx.x
@@ -1246,7 +1288,11 @@ func _process(dt: float) -> void:
 		if not _blocked(nz):
 			player.position.z = nz.z
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(step.x, step.z), 1.0 - exp(-10.0 * dt))
-	_animate(player, moving, clock * 8.0)
+		# irama langkah mengikuti jarak tempuh supaya telapak tidak meluncur
+		var laju: float = speed * dir.length()
+		run = clampf((laju - 1.7) / 1.7, 0.0, 1.0)
+		gait += laju * dt * TAU / lerpf(1.35, 2.3, run)
+	_animate(player, moving, gait, run)
 	for w in walkers:
 		var n: Node3D = w.node
 		if w.has("pose"):
@@ -1260,9 +1306,9 @@ func _process(dt: float) -> void:
 		elif n.position.x < -1:
 			w.dir = 1.0
 		n.rotation.y = PI / 2 if w.dir > 0 else -PI / 2
-		n.visible = n.position.distance_to(player.position) < 24.0
+		n.visible = n.position.distance_to(player.position) < 24.0 * maxf(1.0, cam_zoom * 1.4)
 		if n.visible:
-			_animate(n, true, clock * 6.5 * w.speed + w.phase)
+			_animate(n, true, clock * w.speed * TAU / 1.35 + w.phase)
 	for a in animals:
 		var node: Node3D = a.node
 		a.wait -= dt
@@ -1284,5 +1330,7 @@ func _process(dt: float) -> void:
 	for m in marks:
 		m.visible = active
 	_daylight()
-	_camera()
+	if playing:
+		_camera_input(dt)
+	_camera(dt)
 	ui.fps.text = "FPS: %d" % Engine.get_frames_per_second()

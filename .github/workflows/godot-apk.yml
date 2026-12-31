@@ -53,10 +53,12 @@ jobs:
         run: |
           test -s Rentenir-Godot.apk
           grep -q "UJI SELESAI" hasil/uji.txt
+          grep -q "GAIT OK" hasil/uji.txt
+          ! grep -q "GAIT SALAH" hasil/uji.txt
           ! grep -q "SCRIPT ERROR" hasil/uji.txt hasil/gambar.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Rentenir-Godot-uji3
+          name: Rentenir-Godot-uji4
           path: Rentenir-Godot.apk
           compression-level: 0
           retention-days: 90
