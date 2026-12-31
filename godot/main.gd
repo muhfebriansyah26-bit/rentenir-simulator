@@ -5,7 +5,7 @@ extends Node3D
 const U := 3.0
 const ROWS := [3, 8, 13, 18]
 const HOUSE_X := [1, 4, 9, 12]
-const PEOPLE := ["Male_Adult_12", "Female_Adult_05", "Female_Adult_14", "Construction_Male_01", "Delivery_Male_01", "Business_Male_01"]
+const PEOPLE := ["Male_Adult_12", "Female_Adult_05", "Female_Adult_14", "Construction_Male_01", "Delivery_Male_01", "Business_Male_01", "Female_Adult_01", "Female_Adult_09", "Business_Female_02", "Construction_Male_02"]
 
 var mats := {}
 var tools := {}
@@ -22,6 +22,7 @@ var joy_base: Panel
 var joy_knob: Panel
 var info: Label
 var clock := 0.0
+var near_cam := false
 
 func _ready() -> void:
 	rng.seed = 7
@@ -40,7 +41,7 @@ func _ready() -> void:
 	_flush()
 	player = _person(0)
 	player.position = Vector3(17.0, 0, 40.6)
-	for i in 8:
+	for i in 9:
 		var w := _person(1 + i % (PEOPLE.size() - 1))
 		var row: int = ROWS[i % ROWS.size()]
 		var z := row * U + (0.7 if i % 2 == 0 else 2.3)
@@ -60,6 +61,18 @@ func _shot() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("RS_SHOT"))
 	print("draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	# gambar kedua: karakter dari dekat
+	near_cam = true
+	var yaw := -0.76
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var back := Vector3(sin(yaw), 0, cos(yaw))
+	for i in walkers.size():
+		var n: Node3D = walkers[i].node
+		n.position = player.position + right * (i % 5 - 2) * 0.85 - back * (0.3 + 1.1 * floorf(i / 5.0))
+		walkers[i].pose = true
+	for i in 60:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("RS_SHOT").replace(".png", "_dekat.png"))
 	get_tree().quit()
 
 func _environment() -> void:
@@ -285,12 +298,19 @@ func _person(i: int) -> Node3D:
 			var src := mi.mesh.surface_get_material(s)
 			var part := src.resource_name if src else ""
 			var m := StandardMaterial3D.new()
-			m.roughness = 0.9
-			m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			m.roughness = 0.62 if "head" in part else 0.8
+			m.metallic_specular = 0.25
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var names := {}
 			for f in files:
-				var file := f.trim_suffix(".import")
-				if file.get_basename() == part:
+				names[f.trim_suffix(".import")] = true
+			for file in [part + ".hd.jpg", part + ".hd.png", part + ".jpg", part + ".png"]:
+				if names.has(file):
 					m.albedo_texture = load("res://h/%s/%s" % [name_, file])
+					break
+			if names.has(part + ".n.jpg"):
+				m.normal_enabled = true
+				m.normal_texture = load("res://h/%s/%s.n.jpg" % [name_, part])
 			if "opacity" in part:
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -317,45 +337,46 @@ func _bounds(root: Node3D) -> AABB:
 		first = false
 	return out
 
-# putar tulang terhadap sumbu samping badan (untuk ayunan tangan dan kaki)
-func _swing(sk: Skeleton3D, bone: String, angle: float, axis := Vector3.RIGHT) -> void:
-	var b := sk.find_bone(bone)
+# putar tulang terhadap sumbu badan, dihitung dari pose induknya saat ini
+func _bone(sk: Skeleton3D, name_: String, turns: Array) -> void:
+	var b := sk.find_bone(name_)
 	if b < 0:
-		b = sk.find_bone(bone.replace(" ", "_"))
+		b = sk.find_bone(name_.replace(" ", "_"))
 	if b < 0:
 		return
 	var parent := sk.get_bone_parent(b)
-	var to_world := sk.global_transform.basis.orthonormalized()
+	var basis_ := sk.global_transform.basis.orthonormalized()
 	if parent >= 0:
-		to_world = to_world * sk.get_bone_global_rest(parent).basis.orthonormalized()
-	var local := (to_world.inverse() * axis).normalized()
-	sk.set_bone_pose_rotation(b, Quaternion(local, angle) * sk.get_bone_rest(b).basis.get_rotation_quaternion())
+		basis_ = basis_ * sk.get_bone_global_pose(parent).basis.orthonormalized()
+	var q := sk.get_bone_rest(b).basis.get_rotation_quaternion()
+	for turn in turns:
+		var axis: Vector3 = (basis_.inverse() * (turn[0] as Vector3)).normalized()
+		q = Quaternion(axis, turn[1]) * q
+	sk.set_bone_pose_rotation(b, q)
 
 func _animate(p: Node3D, moving: bool, phase: float) -> void:
 	var sk: Skeleton3D = p.get_meta("sk")
 	var side := p.global_transform.basis.x.normalized()
 	var fwd := p.global_transform.basis.z.normalized()
-	var s := sin(phase) if moving else 0.0
-	var breathe := sin(clock * 1.8) * 0.02
-	for pair in [["L", 1.0, 1.0], ["R", -1.0, -1.0]]:
-		var k: float = pair[1]
-		_swing(sk, "Bip01 %s Thigh" % pair[0], -s * k * 0.5, side)
-		_swing(sk, "Bip01 %s Calf" % pair[0], (max(0.0, cos(phase) * k) * 0.7) if moving else 0.0, side)
-		_arm(sk, pair[0], float(pair[2]), (s * k) if moving else breathe, side, fwd)
-
-func _arm(sk: Skeleton3D, side_name: String, k: float, swing: float, side: Vector3, fwd: Vector3) -> void:
-	var b := sk.find_bone("Bip01 %s UpperArm" % side_name)
-	if b < 0:
-		b = sk.find_bone("Bip01_%s_UpperArm" % side_name)
-	if b < 0:
-		return
-	var parent := sk.get_bone_parent(b)
-	var to_world := sk.global_transform.basis.orthonormalized()
-	if parent >= 0:
-		to_world = to_world * sk.get_bone_global_rest(parent).basis.orthonormalized()
-	var down := Quaternion((to_world.inverse() * fwd).normalized(), -1.2 * k)
-	var sw := Quaternion((to_world.inverse() * side).normalized(), swing * 0.45)
-	sk.set_bone_pose_rotation(b, sw * down * sk.get_bone_rest(b).basis.get_rotation_quaternion())
+	var up := Vector3.UP
+	var go := 1.0 if moving else 0.0
+	var s := sin(phase) * go
+	var t: float = clock + p.get_index() * 1.7
+	var breathe := sin(t * 1.7) * 0.015
+	p.position.y = absf(cos(phase)) * 0.035 * go
+	_bone(sk, "Bip01 Spine", [[side, 0.05 * go + breathe], [up, s * 0.06]])
+	_bone(sk, "Bip01 Spine2", [[up, -s * 0.09], [side, breathe]])
+	_bone(sk, "Bip01 Head", [[up, sin(t * 0.43) * 0.3 * (1.0 - go)], [side, sin(t * 0.71) * 0.04]])
+	for limb in [["L", 1.0], ["R", -1.0]]:
+		var n: String = limb[0]
+		var k: float = limb[1]
+		var hip: float = -s * k * 0.42
+		var knee: float = (0.08 + maxf(0.0, -cos(phase) * k) * 0.95) * go
+		_bone(sk, "Bip01 %s Thigh" % n, [[side, hip]])
+		_bone(sk, "Bip01 %s Calf" % n, [[side, knee]])
+		_bone(sk, "Bip01 %s Foot" % n, [[side, -(hip + knee) * 0.6 * go]])
+		_bone(sk, "Bip01 %s UpperArm" % n, [[fwd, -1.28 * k], [side, s * k * 0.38 + breathe]])
+		_bone(sk, "Bip01 %s Forearm" % n, [[side, -(0.18 + maxf(0.0, -s * k) * 0.35)]])
 
 func _blocked(p: Vector3) -> bool:
 	for r in walls:
@@ -366,8 +387,9 @@ func _blocked(p: Vector3) -> bool:
 func _camera() -> void:
 	var yaw := -0.76
 	var back := Vector3(sin(yaw), 0, cos(yaw))
-	cam.position = player.position + back * 16.5 + Vector3.UP * 21.0
-	cam.look_at(player.position + Vector3.UP * 0.6)
+	var far_ := Vector2(5.2, 3.4) if near_cam else Vector2(12.5, 16.0)
+	cam.position = player.position + back * far_.x + Vector3.UP * far_.y
+	cam.look_at(player.position + Vector3.UP * (1.0 if near_cam else 0.6))
 
 func _hud() -> void:
 	var layer := CanvasLayer.new()
@@ -388,6 +410,13 @@ func _hud() -> void:
 		sun.shadow_enabled = not sun.shadow_enabled
 		b.text = "  Bayangan: %s  " % ("NYALA" if sun.shadow_enabled else "MATI"))
 	layer.add_child(b)
+	var c := Button.new()
+	c.text = "  Kamera dekat  "
+	c.add_theme_font_size_override("font_size", 28)
+	c.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	c.position = Vector2(-330, 90)
+	c.pressed.connect(func(): near_cam = not near_cam)
+	layer.add_child(c)
 	joy_base = _circle(150, Color(1, 1, 1, 0.22))
 	joy_knob = _circle(70, Color(1, 1, 1, 0.85))
 	layer.add_child(joy_base)
@@ -440,6 +469,11 @@ func _process(dt: float) -> void:
 	_animate(player, moving, clock * 8.0)
 	for w in walkers:
 		var n: Node3D = w.node
+		if w.has("pose"):
+			n.rotation.y = -0.76
+			n.visible = true
+			_animate(n, n.get_index() % 2 == 0, 1.1)
+			continue
 		n.position.x += w.dir * w.speed * dt
 		if n.position.x > 45:
 			w.dir = -1.0
