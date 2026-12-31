@@ -36,6 +36,7 @@ var cam_yaw = -0.76
 var cam_zoom = 1.0
 var cam_lift = 1.0
 var gait = 0.0
+var jalanan: Jalanan
 
 func _ready() -> void:
 	rng.seed = 7
@@ -53,16 +54,19 @@ func _ready() -> void:
 		_pole(20.4, row * U - 0.4)
 		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
 	_village()
+	jalanan = Jalanan.new(self)
+	jalanan.pasang_pedagang()
 	for i in 320:
 		var p = Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
 		if _on_grass(p):
 			_bush(p.x, p.y)
 	_flush()
 	player = _person(0)
+	jalanan.pasang_motor()
 	for i in 11:
 		var w = _person(1 + i % (PEOPLE.size() - 1))
 		var row: int = ROWS[i % ROWS.size()]
-		var z = row * U + (0.7 if i % 2 == 0 else 2.3)
+		var z = row * U + (0.35 if i % 2 == 0 else 2.65)
 		w.position = Vector3(rng.randf_range(2, 42), 0, z)
 		walkers.append({"node": w, "dir": 1.0 if i % 2 == 0 else -1.0, "speed": rng.randf_range(0.7, 1.2), "phase": rng.randf() * TAU})
 	_animals()
@@ -127,6 +131,15 @@ func _shot() -> void:
 	await _snap(out.replace(".png", "_putar.png"), 40)
 	cam_yaw = -0.76
 	cam_zoom = 1.0
+	player.position = Vector3(11.5, 0, 55.2)
+	cam_zoom = 0.75
+	for i in 3:
+		var n: Node3D = jalanan.motor[2 + i % 2].node
+		n.position = Vector3([6.5, 15.5, 2.0][i], 0, 54.0 + [1.05, 1.95, 1.05][i])
+	jalanan.motor[4].node.position = Vector3(2.0, 0, 55.05)
+	await _snap(out.replace(".png", "_jalan.png"), 8)
+	cam_zoom = 1.0
+	player.position = Vector3(19.5, 0, 55.2)
 	ui.phone.beranda()
 	await _snap(out.replace(".png", "_hp.png"), 20)
 	G.S.chat = {0: [[true, "Apa kabar? Sehat semua di rumah?"], [false, "Alhamdulillah sehat. Makasih sudah diperhatikan."]]}
@@ -198,6 +211,9 @@ func _selftest() -> void:
 		print("uji game ", game, " hari ", G.S.day, " level ", G.S.rank + 1, " tunai ", G.rp(G.S.cash), " tamat=", G.S.over)
 	# semua jendela dibuka sekali
 	_check_gait()
+	jalanan.periksa()
+	for d in Jalanan.PEDAGANG:
+		_lapak(d[2])
 	G.fresh()
 	active = true
 	_refresh()
@@ -515,10 +531,10 @@ func _animals() -> void:
 		animals.append({"node": a, "home": a.position, "goal": a.position, "wait": rng.randf() * 3.0, "cat": cat})
 
 func _sounds() -> void:
-	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir"]:
+	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir", "motor", "klakson"]:
 		var p = AudioStreamPlayer.new()
 		var st: AudioStreamWAV = load("res://snd/%s.wav" % n)
-		if n in ["gamelan", "hujan"]:
+		if n in ["gamelan", "hujan", "motor"]:
 			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			st.loop_end = int(st.get_length() * st.mix_rate)
 		p.stream = st
@@ -1172,7 +1188,7 @@ func _menu_hp() -> void:
 
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 4\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 5\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1310,6 +1326,7 @@ func _process(dt: float) -> void:
 		n.visible = n.position.distance_to(player.position) < 24.0 * maxf(1.0, cam_zoom * 1.4)
 		if n.visible:
 			_animate(n, true, clock * w.speed * TAU / 1.35 + w.phase)
+	jalanan.jalan(dt)
 	for a in animals:
 		var node: Node3D = a.node
 		a.wait -= dt
