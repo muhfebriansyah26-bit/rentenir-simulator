@@ -38,8 +38,9 @@ jobs:
           mkdir -p hasil
           G="$RUNNER_TEMP/godot"
           timeout 600 $G --headless --path godot --import > hasil/log.txt 2>&1 || true
+          RS_TEST=1 timeout 600 $G --headless --path godot > hasil/uji.txt 2>&1 || true
           timeout 600 $G --headless --path godot --export-debug Android "$PWD/Rentenir-Godot.apk" >> hasil/log.txt 2>&1 || true
-          RS_SHOT="$PWD/hasil/layar.png" timeout 300 xvfb-run -a -s "-screen 0 1280x576x24" $G --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x576 >> hasil/log.txt 2>&1 || true
+          RS_SHOT="$PWD/hasil/layar.png" timeout 300 xvfb-run -a -s "-screen 0 1280x576x24" $G --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x576 > hasil/gambar.txt 2>&1 || true
           ls -l Rentenir-Godot.apk >> hasil/log.txt 2>&1 || true
       - name: Simpan gambar dan catatan ke cabang hasil-godot
         if: always()
@@ -48,10 +49,13 @@ jobs:
           git -c user.name=actions -c user.email=actions@users.noreply.github.com commit -qm "Hasil uji $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" hasil-godot
       - name: Pastikan APK ada
-        run: test -s Rentenir-Godot.apk
+        run: |
+          test -s Rentenir-Godot.apk
+          grep -q "UJI SELESAI" hasil/uji.txt
+          ! grep -q "SCRIPT ERROR" hasil/uji.txt hasil/gambar.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Rentenir-Godot-uji2
+          name: Rentenir-Godot-uji3
           path: Rentenir-Godot.apk
           compression-level: 0
           retention-days: 90

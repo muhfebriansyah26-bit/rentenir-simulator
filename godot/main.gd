@@ -1,5 +1,5 @@
 extends Node3D
-# Uji coba 2: satu kampung yang bisa dijelajahi, untuk mengukur kelancaran di HP.
+# Rentenir Simulator: kampung, warga, dan alur permainan.
 # Tata letak sama dengan versi lama (petak 3 m, lebar 15, panjang 21).
 
 const U := 3.0
@@ -15,12 +15,21 @@ var cam: Camera3D
 var sun: DirectionalLight3D
 var player: Node3D
 var walkers: Array = []
-var joy_id := -1
-var joy_from := Vector2.ZERO
-var joy := Vector2.ZERO
-var joy_base: Panel
-var joy_knob: Panel
-var info: Label
+var ui: Antarmuka
+var G := Logika.new()
+var env: Environment
+var doors: Array = []
+var marks: Array = []
+var spots: Array = []
+var target := {}
+var animals: Array = []
+var lamps: Array = []
+var rain: CPUParticles3D
+var sounds := {}
+var music: AudioStreamPlayer
+var tick := 0.0
+var active := false
+var muted := false
 var clock := 0.0
 var near_cam := false
 
@@ -28,57 +37,163 @@ func _ready() -> void:
 	rng.seed = 7
 	_environment()
 	_ground()
-	for row in ROWS:
+	for r in ROWS.size():
+		var row: int = ROWS[r]
 		for i in HOUSE_X.size():
-			_house((HOUSE_X[i] + 0.5) * U, row * U - 0.8, row + i)
-		_stall(7.0 * U - 1.0, row * U - 0.6, row)
+			var cx: float = (HOUSE_X[i] + 0.5) * U
+			_house(cx, row * U - 0.8, row + i)
+			doors.append(Vector3(cx - 0.55, 0, row * U + 0.55))
 		for x in [0.4, 6.4, 8.4, 14.5]:
-			_palm(x * U, (row - 1.0) * U)
-	for i in 260:
-		var p := Vector2(rng.randf_range(-8, 53), rng.randf_range(-6, 68))
+			_palm(x * U, (row - 1.0) * U) if int(x * 10) % 3 else _banana(x * U, (row - 1.0) * U)
+		_stall(7.0 * U - 1.6, row * U - 0.6, r)
+		_pole(20.4, row * U - 0.4)
+		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
+	_village()
+	for i in 320:
+		var p := Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
 		if _on_grass(p):
 			_bush(p.x, p.y)
 	_flush()
 	player = _person(0)
-	player.position = Vector3(17.0, 0, 40.6)
-	for i in 9:
+	for i in 11:
 		var w := _person(1 + i % (PEOPLE.size() - 1))
 		var row: int = ROWS[i % ROWS.size()]
 		var z := row * U + (0.7 if i % 2 == 0 else 2.3)
 		w.position = Vector3(rng.randf_range(2, 42), 0, z)
-		walkers.append({"node": w, "dir": 1.0 if i % 2 == 0 else -1.0, "speed": rng.randf_range(0.8, 1.3), "phase": rng.randf() * TAU})
+		walkers.append({"node": w, "dir": 1.0 if i % 2 == 0 else -1.0, "speed": rng.randf_range(0.7, 1.2), "phase": rng.randf() * TAU})
+	_animals()
+	for i in doors.size():
+		var m := Label3D.new()
+		m.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		m.no_depth_test = true
+		m.font_size = 56
+		m.outline_size = 18
+		m.pixel_size = 0.009
+		m.position = doors[i] + Vector3(0.55, 3.9, -1.6)
+		add_child(m)
+		marks.append(m)
 	cam = Camera3D.new()
 	cam.fov = 31
-	cam.far = 160
+	cam.far = 190
 	add_child(cam)
+	_sounds()
+	_rain()
+	ui = Antarmuka.new()
+	add_child(ui)
+	ui.build([["Misi", _menu_misi], ["HP", _menu_hp], ["Toko", _menu_toko], ["Gudang", _menu_gudang], ["Menu", _menu_utama]], _on_action)
+	player.position = Vector3(14.0, 0, 55.5)
 	_camera()
-	_hud()
-	if OS.get_environment("RS_SHOT") != "":
+	if OS.get_environment("RS_TEST") != "":
+		_selftest()
+	elif OS.get_environment("RS_SHOT") != "":
 		_shot()
+	else:
+		_title()
 
 func _shot() -> void:
-	for i in 90:
-		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(OS.get_environment("RS_SHOT"))
-	print("draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
-	# gambar kedua: karakter dari dekat
-	near_cam = true
+	G.fresh()
+	active = true
+	var out := OS.get_environment("RS_SHOT")
+	_refresh()
+	await _snap(out, 90)
+	player.position = Vector3(19.5, 0, 55.6)
+	await _snap(out.replace(".png", "_warung.png"), 40)
 	var yaw := -0.76
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var back := Vector3(sin(yaw), 0, cos(yaw))
+	near_cam = true
+	player.position = Vector3(17.0, 0, 46.6)
 	for i in walkers.size():
 		var n: Node3D = walkers[i].node
-		n.position = player.position + right * (i % 5 - 2) * 0.85 - back * (0.3 + 1.1 * floorf(i / 5.0))
+		n.position = player.position + right * (i % 6 - 2.5) * 0.8 - back * (0.2 + 1.2 * floorf(i / 6.0))
 		walkers[i].pose = true
-	for i in 60:
+	await _snap(out.replace(".png", "_dekat.png"), 60)
+	near_cam = false
+	for i in G.D.FOLK.size():
+		if G.S.folk[i].ask != null:
+			_door(i)
+			break
+	await _snap(out.replace(".png", "_dialog.png"), 20)
+	S_night()
+	ui.close()
+	for w in walkers:
+		w.erase("pose")
+	player.position = Vector3(26.0, 0, 55.6)
+	await _snap(out.replace(".png", "_malam.png"), 60)
+	print("draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	get_tree().quit()
+
+func S_night() -> void:
+	G.S.time = 1150.0
+
+func _snap(path: String, frames: int) -> void:
+	for i in frames:
 		await get_tree().process_frame
-	get_viewport().get_texture().get_image().save_png(OS.get_environment("RS_SHOT").replace(".png", "_dekat.png"))
+	get_viewport().get_texture().get_image().save_png(path)
+
+# main otomatis ratusan hari untuk mencari kesalahan skrip
+func _selftest() -> void:
+	for game in 6:
+		G.fresh()
+		G.S.cash = 5e7
+		for day in 60:
+			if G.S.over != "":
+				break
+			for p in G.here():
+				if p.ask != null and randf() < 0.7:
+					G.lend(p.i, G.pick(G.rates()))
+				var l = G.loan_of(p.i)
+				if l != null and l.state != "jalan":
+					G.visit_due(p.i)
+					if G.loan_of(p.i) != null:
+						match randi() % 4:
+							0: G.collect(p.i, "baik")
+							1: G.collect(p.i, "keras")
+							2: G.collect(p.i, "ikhlas")
+							3: G.seize(p.i, G.goods_of(p.i).map(func(x): return x.id), randf() < 0.5)
+				var acts := G.phone_actions(p.i)
+				if randf() < 0.3:
+					G.phone(p.i, G.pick(acts)[0])
+			for q in G.quests():
+				G.quest_do(q, randi() % q.ch.size())
+			for u in G.D.UPG:
+				if G.up_cost(u.id) != null and randf() < 0.1:
+					G.buy(u.id)
+			for g in G.S.gudang.duplicate():
+				if randf() < 0.5:
+					G.sell_good(g) if randf() < 0.5 else G.return_good(g)
+			for w in G.D.STAFF:
+				G.order(w.id, G.S.loans[0].i if G.S.loans.size() else -1)
+			G.S.time = 1200.0
+			G.tick_tasks()
+			G.azab_tick(400)
+			if G.raid_due():
+				G.bribe(randi() % 3) if randf() < 0.5 else G.surrender()
+			G.check_missions()
+			G.pay_sem()
+			G.borrow() if randf() < 0.05 else G.repay()
+			G.sedekah(randi() % 3)
+			G.promote()
+			G.next_day()
+			G.save()
+			assert(G.load_save())
+		print("uji game ", game, " hari ", G.S.day, " level ", G.S.rank + 1, " tunai ", G.rp(G.S.cash), " tamat=", G.S.over)
+	# semua jendela dibuka sekali
+	G.fresh()
+	for f: Callable in [_menu_misi, _menu_hp, _menu_toko, _menu_gudang, _menu_utama, _warung, _rumah, _masjid, _pos, _title]:
+		f.call()
+	for i in 16:
+		_door(i)
+		_contact(i)
+	print("UJI SELESAI")
 	get_tree().quit()
 
 func _environment() -> void:
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#bfe8ff")
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.6
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
 	env.ambient_light_energy = 0.55
@@ -87,7 +202,7 @@ func _environment() -> void:
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color("#ffe6bd")
-	sun.light_energy = 1.05
+	sun.light_energy = 1.25
 	sun.rotation_degrees = Vector3(-52, 38, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -152,7 +267,7 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass := _mat("grass", Color.WHITE, "grass", 0.22)
+	var grass := _mat("grass", Color("#c4d2a0"), "grass", 0.3)
 	var road := _mat("asphalt", Color.WHITE, "asphalt", 0.25)
 	var walk := _mat("paving", Color.WHITE, "paving", 0.5)
 	var white := _mat("white", Color("#efe9d8"))
@@ -167,6 +282,230 @@ func _ground() -> void:
 			_box(Vector3(0.9, 0.01, 0.09), Vector3(-18.0 + i * 3.0, 0.03, z + 1.5), white)
 	for i in 40:
 		_box(Vector3(0.09, 0.01, 0.9), Vector3(22.5, 0.022, -30.0 + i * 3.0), white)
+
+# ---------- suasana kampung Indonesia ----------
+func _text(text: String, pos: Vector3, size := 64, color := Color.WHITE, yaw := 0.0) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.outline_size = 14
+	l.pixel_size = 0.006
+	l.modulate = color
+	l.position = pos
+	l.rotation.y = yaw
+	add_child(l)
+
+func _banana(x: float, z: float) -> void:
+	_cyl(0.07, 0.11, 1.3, Vector3(x, 0.65, z), _mat("btrunk", Color("#7d9440")))
+	var m := _mat("bleaf", Color("#69b02c"))
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 6:
+		var a := TAU * i / 6.0 + rng.randf()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP) * 0.3
+		var mid := out * 0.55 + Vector3.UP * 0.75
+		var tip := out * 1.25 + Vector3.UP * 0.35
+		for v in [Vector3.ZERO, mid + side, mid - side, mid - side, mid + side, tip]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(v)
+		_add(st.commit(), m, Transform3D(Basis(), Vector3(x, 1.2, z)))
+
+func _pole(x: float, z: float) -> void:
+	var m := _mat("pole", Color("#8b8680"))
+	_cyl(0.07, 0.1, 5.2, Vector3(x, 2.6, z), m, 6)
+	_box(Vector3(0.9, 0.06, 0.06), Vector3(x, 4.95, z), m)
+	_box(Vector3(0.18, 0.24, 0.14), Vector3(x, 4.2, z + 0.1), _mat("meter", Color("#d9d4c4")))
+	for s in [-0.38, 0.38]:
+		_box(Vector3(0.012, 0.012, 15.0), Vector3(x + s, 4.9, z - 7.5), _mat("wire", Color("#1d1d1d")))
+
+# umbul-umbul merah putih melintang di atas gang
+func _bunting(z: float, x0: float, x1: float) -> void:
+	var red := _mat("merah", Color("#d9202a"))
+	var white := _mat("putih", Color("#fbf8ee"))
+	var n := int((x1 - x0) / 0.55)
+	for i in n:
+		var x := x0 + i * 0.55
+		var sag := 3.6 - sin(float(i) / n * PI) * 0.45
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [Vector3(-0.18, 0, 0), Vector3(0.18, 0, 0), Vector3(0, -0.34, 0), Vector3(0.18, 0, 0), Vector3(-0.18, 0, 0), Vector3(0, -0.34, 0)]:
+			st.set_normal(Vector3(0, 0, 1))
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(v)
+		_add(st.commit(), red if i % 2 == 0 else white, Transform3D(Basis(), Vector3(x, sag, z)))
+
+func _flag(x: float, z: float) -> void:
+	_cyl(0.035, 0.045, 3.6, Vector3(x, 1.8, z), _mat("pole", Color("#8b8680")), 5)
+	_box(Vector3(0.9, 0.3, 0.03), Vector3(x + 0.47, 3.4, z), _mat("merah", Color("#d9202a")))
+	_box(Vector3(0.9, 0.3, 0.03), Vector3(x + 0.47, 3.1, z), _mat("putih", Color("#fbf8ee")))
+
+func _gapura(z: float, text: String) -> void:
+	var red := _mat("gred", Color("#b3261e"))
+	var white := _mat("putih", Color("#fbf8ee"))
+	for x in [20.6, 24.4]:
+		_box(Vector3(0.8, 0.6, 0.8), Vector3(x, 0.3, z), _mat("base", Color("#8a8278")))
+		_box(Vector3(0.55, 3.2, 0.55), Vector3(x, 2.0, z), _mat("brick", Color.WHITE, "brick", 0.6))
+		for i in 3:
+			_box(Vector3(0.95 - i * 0.22, 0.2, 0.95 - i * 0.22), Vector3(x, 3.7 + i * 0.2, z), red if i % 2 == 0 else white)
+	_box(Vector3(4.6, 0.75, 0.18), Vector3(22.5, 3.25, z), red)
+	_text(text, Vector3(22.5, 3.25, z + 0.11), 58, Color("#ffe27a"))
+
+func _village() -> void:
+	_gapura(51.0, "GANG MAWAR")
+	_gapura(6.0, "RT 05 / RW 02")
+	# rumahmu
+	_house(13.5, 63.2, 0)
+	_text("Rumahku", Vector3(13.5, 1.95, 60.25), 40, Color("#ffe9b0"), PI)
+	# warung Bu Marni
+	var wood := _mat("wood", Color("#b87a45"), "wood", 0.8)
+	_box(Vector3(3.4, 2.3, 1.8), Vector3(19.0, 1.15, 60.4), _mat("warungw", Color("#2f8f7d"), "plaster", 0.4))
+	_box(Vector3(3.2, 0.12, 0.7), Vector3(19.0, 1.0, 59.2), wood)
+	_box(Vector3(3.7, 0.08, 1.3), Vector3(19.0, 2.25, 59.2), _mat("zinc", Color.WHITE, "zinc", 0.8), Vector3(-0.22, 0, 0))
+	_box(Vector3(3.6, 0.55, 0.1), Vector3(19.0, 2.75, 59.45), _mat("gred", Color("#b3261e")))
+	_text("WARUNG BU MARNI", Vector3(19.0, 2.75, 59.38), 46, Color("#fff3b0"), PI)
+	for i in 9:
+		_box(Vector3(0.14, rng.randf_range(0.25, 0.45), 0.14), Vector3(17.8 + i * 0.3, 1.25, 59.1), _mat("jar%d" % (i % 3), Color(["#e8a21e", "#d9202a", "#3f9e46"][i % 3])))
+	_box(Vector3(1.4, 0.12, 0.45), Vector3(16.9, 0.45, 58.4), wood)
+	walls.append(Rect2(17.2, 59.0, 3.6, 2.4))
+	# pos ronda dan kentongan
+	for x in [27.0, 29.2]:
+		for z in [59.4, 61.0]:
+			_box(Vector3(0.14, 2.3, 0.14), Vector3(x, 1.15, z), wood)
+	_box(Vector3(2.4, 0.16, 1.8), Vector3(28.1, 0.6, 60.2), wood)
+	var roof := _mat("roof", Color.WHITE, "roof", 1.0)
+	_roof(28.1, 60.2, 2.9, 2.5, 2.3, 0.8, roof, wood)
+	_cyl(0.16, 0.16, 0.8, Vector3(29.6, 1.35, 59.3), _mat("bambu", Color("#a9822f")), 8)
+	_box(Vector3(0.05, 0.45, 0.06), Vector3(29.6, 1.35, 59.14), _mat("wire", Color("#1d1d1d")))
+	_text("POS RONDA", Vector3(28.1, 2.2, 59.25), 40, Color("#fff3b0"), PI)
+	walls.append(Rect2(26.9, 59.3, 2.9, 1.9))
+	# masjid
+	var cream := _mat("mcream", Color("#f4efdc"), "plaster", 0.4)
+	var green := _mat("mgreen", Color("#1f8a5b"))
+	_box(Vector3(6.0, 3.0, 4.6), Vector3(37.0, 1.5, 62.0), cream)
+	_box(Vector3(6.4, 0.25, 5.0), Vector3(37.0, 3.1, 62.0), green)
+	var dome := SphereMesh.new()
+	dome.radius = 1.6
+	dome.height = 3.2
+	dome.radial_segments = 20
+	dome.rings = 10
+	_add(dome, green, Transform3D(Basis(), Vector3(37.0, 3.35, 62.0)))
+	_cyl(0.03, 0.05, 0.9, Vector3(37.0, 5.3, 62.0), _mat("emas", Color("#e6b84a")), 6)
+	_cyl(0.45, 0.55, 5.6, Vector3(41.0, 2.8, 60.4), cream, 8)
+	_cyl(0.02, 0.62, 1.1, Vector3(41.0, 6.15, 60.4), green, 8)
+	for i in 5:
+		_box(Vector3(0.75, 1.7, 0.08), Vector3(34.8 + i * 1.1, 0.95, 59.68), _mat("mdoor", Color("#176846")))
+	_text("Masjid Al-Ikhlas", Vector3(37.0, 2.5, 59.66), 50, Color("#14603f"), PI)
+	walls.append(Rect2(34.0, 59.7, 7.6, 4.6))
+	# lapak bernama
+	for r in ROWS.size():
+		_text(["BAKSO CAK MAN", "ES CENDOL DAWET", "SATE MADURA", "ANGKRINGAN"][r], Vector3(7.0 * U - 1.6, 1.82, ROWS[r] * U - 0.18), 30, Color("#fff3b0"))
+		spots.append({"pos": Vector3(19.4, 0, ROWS[r] * U + 0.5), "kind": "lapak", "menu": ["bakso", "cendol", "sate", "kopi"][r], "label": ["Beli bakso", "Beli cendol", "Beli sate", "Ngopi di angkringan"][r]})
+	spots.append({"pos": Vector3(19.0, 0, 58.0), "kind": "warung", "label": "Warung Bu Marni"})
+	spots.append({"pos": Vector3(13.0, 0, 56.6), "kind": "rumah", "label": "Masuk rumah"})
+	spots.append({"pos": Vector3(37.0, 0, 58.6), "kind": "masjid", "label": "Masjid (sedekah)"})
+	spots.append({"pos": Vector3(28.1, 0, 58.4), "kind": "pos", "label": "Pos ronda"})
+	_flag(16.2, 58.2)
+	_flag(31.0, 58.4)
+	# jemuran dan pot di halaman
+	for row in ROWS:
+		for x in [2.6, 32.4]:
+			var z: float = row * U - 6.0
+			for s in [0.0, 2.4]:
+				_box(Vector3(0.07, 1.5, 0.07), Vector3(x + s, 0.75, z), wood)
+			_box(Vector3(2.4, 0.02, 0.02), Vector3(x + 1.2, 1.48, z), _mat("wire", Color("#1d1d1d")))
+			for i in 4:
+				_box(Vector3(0.42, rng.randf_range(0.45, 0.7), 0.03), Vector3(x + 0.35 + i * 0.55, 1.15, z), _mat("kain%d" % i, Color(["#d9202a", "#2f6fb5", "#f1c84b", "#eeeeee"][i])))
+		for i in 12:
+			var px: float = 2.2 + i * 3.6
+			if px > 19.0 and px < 25.0:
+				continue
+			_cyl(0.16, 0.11, 0.26, Vector3(px, 0.13, row * U - 1.35), _mat("pot", Color("#b85a32")), 8)
+			_leaves(Vector3(px, 0.4, row * U - 1.35), 0.2, "leaf", "#d6ff9a")
+	# sawah di tepi kampung
+	var water := _mat("air", Color("#6f9a8a"))
+	var padi := _mat("padi", Color("#b9d84e"))
+	for side in [[-16.0, -3.0], [48.0, 61.0]]:
+		for k in 6:
+			var z0 := -2.0 + k * 11.0
+			_plane(side[0], z0, side[1], z0 + 10.2, 0.015, water)
+			for i in 14:
+				for j in 9:
+					_box(Vector3(0.14, 0.28, 0.14), Vector3(side[0] + 0.6 + i * 0.9, 0.14, z0 + 0.7 + j * 1.1), padi)
+
+# ayam dan kucing berkeliaran
+func _animals() -> void:
+	for i in 14:
+		var cat := i >= 10
+		var a := Node3D.new()
+		var body_color := Color(["#f2efe6", "#a5541f", "#2b2522", "#d9913f"][i % 4])
+		var mk := func(size: Vector3, pos: Vector3, color: Color):
+			var mi := MeshInstance3D.new()
+			var b := SphereMesh.new()
+			b.radius = 0.5
+			b.height = 1.0
+			b.radial_segments = 8
+			b.rings = 4
+			mi.mesh = b
+			mi.scale = size
+			mi.position = pos
+			mi.material_override = _mat("hewan" + color.to_html(), color)
+			a.add_child(mi)
+		if cat:
+			mk.call(Vector3(0.22, 0.22, 0.46), Vector3(0, 0.22, 0), body_color)
+			mk.call(Vector3(0.2, 0.19, 0.19), Vector3(0, 0.36, 0.24), body_color)
+			mk.call(Vector3(0.05, 0.3, 0.05), Vector3(0, 0.36, -0.26), body_color)
+		else:
+			mk.call(Vector3(0.22, 0.24, 0.34), Vector3(0, 0.26, 0), body_color)
+			mk.call(Vector3(0.12, 0.13, 0.12), Vector3(0, 0.44, 0.17), body_color)
+			mk.call(Vector3(0.04, 0.09, 0.1), Vector3(0, 0.53, 0.17), Color("#d9202a"))
+			mk.call(Vector3(0.05, 0.05, 0.1), Vector3(0, 0.43, 0.26), Color("#e6b84a"))
+			mk.call(Vector3(0.1, 0.24, 0.14), Vector3(0, 0.38, -0.19), body_color.darkened(0.35))
+		add_child(a)
+		var row: int = ROWS[i % 4]
+		a.position = Vector3(rng.randf_range(2, 43), 0, row * U - 1.1)
+		animals.append({"node": a, "home": a.position, "goal": a.position, "wait": rng.randf() * 3.0, "cat": cat})
+
+func _sounds() -> void:
+	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir"]:
+		var p := AudioStreamPlayer.new()
+		var st: AudioStreamWAV = load("res://snd/%s.wav" % n)
+		if n in ["gamelan", "hujan"]:
+			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			st.loop_end = int(st.get_length() * st.mix_rate)
+		p.stream = st
+		p.volume_db = -12.0 if n == "gamelan" else -5.0
+		add_child(p)
+		sounds[n] = p
+	sounds.gamelan.play()
+
+func _play(n: String) -> void:
+	if not muted:
+		sounds[n].play()
+
+func _rain() -> void:
+	rain = CPUParticles3D.new()
+	var q := BoxMesh.new()
+	q.size = Vector3(0.012, 0.4, 0.012)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.82, 0.9, 1.0, 0.45)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	q.material = m
+	rain.mesh = q
+	rain.amount = 350
+	rain.lifetime = 0.8
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(14, 0.5, 14)
+	rain.direction = Vector3(0.05, -1, 0)
+	rain.spread = 2.0
+	rain.gravity = Vector3.ZERO
+	rain.initial_velocity_min = 13.0
+	rain.initial_velocity_max = 16.0
+	rain.emitting = false
+	add_child(rain)
 
 func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m: Material, wall: Material) -> void:
 	var st := SurfaceTool.new()
@@ -240,6 +579,10 @@ func _house(cx: float, front: float, n: int) -> void:
 		_box(Vector3(0.06, 0.55, 0.05), Vector3(x + 1.58, 0.32, fz), wood)
 	for s in [-1.45, 0.0, 1.45]:
 		_box(Vector3(0.16, 0.75, 0.16), Vector3(cx + s, 0.37, fz), _mat("post", Color.WHITE))
+	var bulb := _mat("bulb", Color("#ffdc8a"))
+	bulb.emission_enabled = true
+	bulb.emission = Color("#ffb648")
+	_box(Vector3(0.13, 0.13, 0.13), Vector3(cx - 1.1, 1.95, front + 0.05), bulb)
 	walls.append(Rect2(cx - 1.55, cz - 1.55, 3.1, 3.1))
 
 func _leaves(p: Vector3, r: float, key: String, color: String) -> void:
@@ -321,7 +664,55 @@ func _person(i: int) -> Node3D:
 	if h > 0.001:
 		model.scale *= 1.52 / h
 	holder.set_meta("sk", sk)
+	if name_ in ["Male_Adult_12", "Delivery_Male_01", "Business_Male_01"]:
+		_peci(sk)
+	if name_ in ["Female_Adult_09", "Business_Female_02", "Female_Adult_01"]:
+		_kerudung(sk, Color({"Female_Adult_09": "#7a1f3d", "Business_Female_02": "#1f4e6b", "Female_Adult_01": "#e8d9b5"}[name_]))
 	return holder
+
+# pasang benda pada tulang kepala
+func _on_head(sk: Skeleton3D, node: MeshInstance3D, offset: Vector3) -> void:
+	var bone := BoneAttachment3D.new()
+	sk.add_child(bone)
+	bone.bone_idx = _find(sk, "Bip01 Head")
+	bone.add_child(node)
+	node.global_transform = Transform3D(Basis(), _at(sk, "Bip01 Head") + offset)
+
+func _peci(sk: Skeleton3D) -> void:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.082
+	c.bottom_radius = 0.092
+	c.height = 0.085
+	c.radial_segments = 14
+	mi.mesh = c
+	mi.material_override = _mat("peci", Color("#14110f"))
+	_on_head(sk, mi, Vector3(0, 0.165, -0.005))
+
+# kerudung: tudung dengan bukaan wajah, menjuntai sampai bahu
+func _kerudung(sk: Skeleton3D, color: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := [[0.195, 0.015], [0.18, 0.075], [0.145, 0.11], [0.09, 0.122], [0.03, 0.115], [-0.035, 0.11], [-0.1, 0.16], [-0.2, 0.215]]
+	var sides := 20
+	var point := func(r: int, k: int) -> Vector3:
+		var a := TAU * k / sides
+		return Vector3(sin(a) * rows[r][1], rows[r][0], cos(a) * rows[r][1] * (1.05 if r < 6 else 0.8) - 0.012)
+	for r in rows.size() - 1:
+		for k in sides:
+			var a := TAU * (k + 0.5) / sides
+			if r >= 2 and r <= 4 and cos(a) > 0.55:
+				continue
+			for v in [point.call(r, k), point.call(r + 1, k), point.call(r + 1, k + 1), point.call(r, k), point.call(r + 1, k + 1), point.call(r, k + 1)]:
+				st.set_uv(Vector2.ZERO)
+				st.set_normal(Vector3(v.x, 0.05, v.z + 0.012).normalized())
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := _mat("jilbab" + color.to_html(), color)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	_on_head(sk, mi, Vector3(0, 0.02, 0))
 
 func _find(sk: Skeleton3D, name_: String) -> int:
 	var b := sk.find_bone(name_)
@@ -403,80 +794,429 @@ func _camera() -> void:
 	cam.position = player.position + back * far_.x + Vector3.UP * far_.y
 	cam.look_at(player.position + Vector3.UP * (1.0 if near_cam else 0.6))
 
-func _hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	info = Label.new()
-	info.position = Vector2(24, 16)
-	info.add_theme_font_size_override("font_size", 30)
-	info.add_theme_color_override("font_outline_color", Color.BLACK)
-	info.add_theme_constant_override("outline_size", 8)
-	layer.add_child(info)
-	var b := Button.new()
-	b.text = "  Bayangan: NYALA  "
-	b.add_theme_font_size_override("font_size", 28)
-	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	b.position = Vector2(-330, 16)
-	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	b.pressed.connect(func():
-		sun.shadow_enabled = not sun.shadow_enabled
-		b.text = "  Bayangan: %s  " % ("NYALA" if sun.shadow_enabled else "MATI"))
-	layer.add_child(b)
-	var c := Button.new()
-	c.text = "  Kamera dekat  "
-	c.add_theme_font_size_override("font_size", 28)
-	c.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	c.position = Vector2(-330, 90)
-	c.pressed.connect(func(): near_cam = not near_cam)
-	layer.add_child(c)
-	joy_base = _circle(150, Color(1, 1, 1, 0.22))
-	joy_knob = _circle(70, Color(1, 1, 1, 0.85))
-	layer.add_child(joy_base)
-	layer.add_child(joy_knob)
-	_joy_show(Vector2(150, get_viewport().get_visible_rect().size.y - 150))
+# ---------- jalannya permainan ----------
+func _title() -> void:
+	active = false
+	var opts := []
+	if FileAccess.file_exists(Logika.SAVE):
+		opts.append(["Lanjutkan", func():
+			if not G.load_save():
+				G.fresh()
+			_start()])
+	opts.append(["Permainan baru", func():
+		G.fresh()
+		_start()
+		ui.dialog("Gang Mawar, hari pertama", "Modalmu Rp1 jt, hasil jual motor warisan. Istrimu, Ratna, menunggu uang belanja, dan Dinda baru diterima kuliah.\n\nDatangi rumah bertanda Rp untuk memberi pinjaman. Tanda TAGIH berarti sudah jatuh tempo. Cerita dan urusan harian ada di tombol Misi.\n\n\"" + G.pick(Logika.PEPATAH) + "\"", [["Bismillah, mulai", _close]])])
+	ui.dialog("RENTENIR SIMULATOR", "Dari rentenir gang menjadi rentenir kelas atas. Pilih bungamu, tanggung azabnya.", opts)
 
-func _circle(d: float, c: Color) -> Panel:
-	var p := Panel.new()
-	p.size = Vector2(d, d)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_corner_radius_all(int(d / 2))
-	p.add_theme_stylebox_override("panel", s)
-	return p
+func _start() -> void:
+	active = true
+	ui.close()
+	_play("gong")
+	_refresh()
 
-func _joy_show(at: Vector2) -> void:
-	joy_base.position = at - joy_base.size / 2
-	joy_knob.position = at + joy * 55.0 - joy_knob.size / 2
+func _close() -> void:
+	_play("klik")
+	ui.close()
+	G.save()
+	_refresh()
+	if G.S.over != "":
+		ui.dialog("TAMAT", G.S.over, [["Mulai lagi", func():
+			G.fresh()
+			_start()]])
 
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed and joy_id < 0 and e.position.x < get_viewport().get_visible_rect().size.x * 0.5:
-			joy_id = e.index
-			joy_from = e.position
-			joy = Vector2.ZERO
-			_joy_show(joy_from)
-		elif not e.pressed and e.index == joy_id:
-			joy_id = -1
-			joy = Vector2.ZERO
-			_joy_show(joy_from)
-	elif e is InputEventScreenDrag and e.index == joy_id:
-		joy = ((e.position - joy_from) / 70.0).limit_length(1.0)
-		_joy_show(joy_from)
+func _note(head: String, text: String) -> void:
+	_refresh()
+	ui.dialog(head, text, [["Baik", _close]])
+
+func _refresh() -> void:
+	if G.S.is_empty():
+		return
+	for m in G.check_missions():
+		ui.say(m)
+		_play("gong")
+	var S: Dictionary = G.S
+	ui.money.text = G.rp(S.cash)
+	ui.status.text = "Hari %d  ·  %s  ·  %s" % [S.day, G.jam(S.time), G.weather().n]
+	ui.sub.text = "%s  ·  Energi %d  ·  Nama %d  ·  Polisi %d  ·  Dosa %d" % [G.rank().n, int(S.energy), int(S.rep), int(S.heat), int(S.dosa)]
+	var quest_at := {}
+	for q in G.quests():
+		quest_at[q.at] = true
+	for i in marks.size():
+		var f: int = S.tier * 16 + i
+		var p: Dictionary = S.folk[f]
+		var l = G.loan_of(f)
+		var m: Label3D = marks[i]
+		m.text = ""
+		if l != null and l.state != "jalan":
+			m.text = "TAGIH"
+			m.modulate = Color("#ff5a47")
+		elif p.ask != null:
+			m.text = "Rp !" if p.ask.need else "Rp"
+			m.modulate = Color("#ffd94a")
+		if quest_at.has(i):
+			m.text = (m.text + " ★").strip_edges()
+			if m.text == "★":
+				m.modulate = Color("#6fe3ff")
+
+func _quest_options(at) -> Array:
+	var out := []
+	for q in G.quests():
+		if typeof(q.at) == typeof(at) and q.at == at:
+			out.append([("★ " + q.t) if q.open else ("★ " + q.t + " (buka " + q.hours + ")"), func(): _quest(q), q.open])
+	return out
+
+func _quest(q: Dictionary) -> void:
+	var opts := []
+	for c in q.ch.size():
+		var money: float = G.quest_money(q.ch[c][2])
+		var t: String = q.ch[c][0]
+		if money != 0:
+			t += "  (%s%s)" % ["+" if money > 0 else "", G.rp(money)]
+		opts.append([t, func():
+			var out := G.quest_do(q, c)
+			_play("kentongan" if q.t.contains("ronda") else "uang")
+			_note(q.t, out), money >= 0 or G.S.cash >= -money])
+	ui.dialog(q.t, q.say, opts)
+
+# rumah nasabah ke-i (nomor rumah 0..15)
+func _door(i: int) -> void:
+	_play("ketuk")
+	G.stat("visit")
+	var S: Dictionary = G.S
+	var f: int = S.tier * 16 + i
+	var p: Dictionary = S.folk[f]
+	var a := G.info(f)
+	var head: String = "%s — %s" % [a.name, a.job]
+	var opts := _quest_options(i)
+	var text := ""
+	var l = G.loan_of(f)
+	if p.gone:
+		text = "Rumahnya tertutup. " + a.name + " sudah tidak mau berurusan denganmu."
+	elif l != null and l.state != "jalan":
+		text = "\"Iya, Bos...\"\nTagihan: %s (bunga %d%%). %s" % [G.rp(G.owe(l)), l.rate, "Sudah menunggak." if l.state == "nunggak" else "Jatuh tempo."]
+		if l.state == "tempo":
+			opts.append(["Tagih sekarang", func():
+				var m := G.visit_due(f)
+				_play("uang")
+				_note(head, m)])
+		else:
+			for how in [["baik", "Musyawarah baik-baik"], ["keras", "Tekan dengan keras"], ["ikhlas", "Ikhlaskan utangnya"]]:
+				opts.append([how[1], func(): _note(head, G.collect(f, how[0]))])
+			opts.append(["Sita barang di rumahnya", func(): _sita(f)])
+	elif p.ask != null:
+		var q: Dictionary = p.ask
+		text = "\"Permisi Bos, saya mau pinjam %s untuk %s. Saya kembalikan %d hari lagi.\"" % [G.rp(q.amt), a.why, q.days]
+		if q.need:
+			text += "\n\nIa tampak sangat terdesak: " + q.need + "."
+		text += "\n\nKepercayaan: %d" % int(p.trust)
+		if S.up.buku == 2:
+			text += "  ·  Risiko macet: %d%%" % int(a.risk * 100)
+		elif S.up.buku == 1:
+			text += "  ·  Risiko: " + ("tinggi" if a.risk > 0.25 else ("sedang" if a.risk > 0.14 else "rendah"))
+		for r in G.rates():
+			opts.append(["Pinjamkan, bunga %d%%  (kembali %s)" % [r, G.rp(q.amt * (1 + r / 100.0))], func():
+				var m := G.lend(f, r)
+				_play("uang")
+				_note(head, m), S.cash >= q.amt])
+		opts.append(["Tolak halus", func():
+			G.trust(p, -8 if q.need else -3)
+			p.ask = null
+			_close()])
+	elif l != null:
+		text = "\"Belum jatuh tempo, Bos. Nanti hari ke-%d, ya.\"\nTagihan: %s" % [l.due, G.rp(G.owe(l))]
+	else:
+		text = "\"Monggo, Bos. Belum ada keperluan hari ini.\""
+	opts.append(["Pamit", _close])
+	ui.dialog(head, text, opts)
+
+func _sita(f: int) -> void:
+	var goods := G.goods_of(f)
+	var head: String = "Sita barang " + G.info(f).name
+	var opts := []
+	for x in goods:
+		opts.append(["%s  (±%s)" % [x.n, G.rp(x.v)], func(): _take(f, x.id, false)])
+	opts.append(["Batal", _close])
+	ui.dialog(head, "Tagihan " + G.rp(G.owe(G.loan_of(f))) + ". Pilih satu barang.", opts)
+
+func _take(f: int, id: String, force: bool) -> void:
+	var r := G.seize(f, [id], force)
+	if r.has("resist"):
+		ui.dialog("Ditolak", r.msg, [["Ambil paksa", func(): _take(f, id, true)], ["Urungkan", _close]])
+	else:
+		_note("Penyitaan", r.msg)
+
+func _warung() -> void:
+	var opts := _quest_options("warung")
+	for n in G.D.FOOD.size():
+		var item: Array = G.D.FOOD[n]
+		var price: float = item[1] * [1, 3, 8][G.S.tier]
+		opts.append(["%s — %s (+%d energi)" % [item[0], G.rp(price), item[2]], func(): _note("Warung Bu Marni", G.eat(item[0], price, item[2], 20))])
+	opts.append(["Dengar petuah Bu Marni", func(): _note("Bu Marni", "\"Ingat, Nak: " + G.pick(Logika.PEPATAH) + "\"")])
+	opts.append(["Pergi", _close])
+	ui.dialog("Warung Bu Marni", "\"Monggo, mau ngopi dulu?\"", opts)
+
+func _lapak(menu: String) -> void:
+	_play("tingbakso")
+	var opts := []
+	for item in G.D.JAJAN[menu]:
+		var price: float = item[1] * [1, 3, 8][G.S.tier]
+		opts.append(["%s — %s (+%d energi)" % [item[0], G.rp(price), item[2]], func(): _note("Jajan", G.eat(item[0], price, item[2], item[3])), G.S.energy < 100])
+	opts.append(["Tidak jadi", _close])
+	ui.dialog("Pedagang kaki lima", "\"Silakan, Bos, masih hangat!\"", opts)
+
+func _rumah() -> void:
+	var opts := _quest_options("home")
+	opts.append(["Tidur sampai pagi", _sleep])
+	opts.append(["Keluar lagi", _close])
+	ui.dialog("Rumahmu", "Ratna: \"Sudah pulang, Pak?\"", opts)
+
+func _sleep() -> void:
+	var news := G.next_day()
+	G.save()
+	player.position = Vector3(13.0, 0, 56.0)
+	_play("ayam")
+	_refresh()
+	var text := "\n".join(news.map(func(x): return "• " + x)) + "\n\nPepatah hari ini:\n\"" + G.pick(Logika.PEPATAH) + "\""
+	ui.dialog("Selamat pagi, hari ke-%d" % G.S.day, text, [["Mulai hari", func():
+		_close()
+		if G.raid_due():
+			_raid()]])
+
+func _raid() -> void:
+	_play("gong")
+	var opts := []
+	for n in G.D.BRIBES.size():
+		var c := G.bribe_cost(n)
+		opts.append(["Suap: %s (%s)" % [G.D.BRIBES[n][0], G.rp(c)], func(): _note("Penggerebekan", G.bribe(n)), G.S.cash >= c])
+	opts.append(["Menyerah dan bayar denda", func(): _note("Penggerebekan", G.surrender())])
+	ui.dialog("POLISI MENGGEREBEK!", "Laporan warga sudah menumpuk. Apa yang kamu lakukan?", opts)
+
+func _masjid() -> void:
+	var opts := []
+	for n in G.D.SEDEKAH.size():
+		opts.append(["%s (%s)" % [G.D.SEDEKAH[n][0], G.rp(G.sedekah_cost(n))], func():
+			_play("uang")
+			_note("Sedekah", G.sedekah(n))])
+	opts.append(["Lanjut jalan", _close])
+	ui.dialog("Masjid Al-Ikhlas", "Halaman masjid teduh. Sedekah mengurangi dosa dan menolak azab.", opts)
+
+func _pos() -> void:
+	_play("kentongan")
+	var opts := _quest_options(-1)
+	opts.append(["Ngobrol dengan peronda (30 menit)", func():
+		G.S.time += 30
+		G.heat(-3)
+		G.rep(1)
+		_note("Pos ronda", "Kopi tubruk dan cerita kampung. Warga makin kenal kamu."), not G.S.used.has("ronda_ngobrol")])
+	opts.append(["Pergi", _close])
+	ui.dialog("Pos Ronda", "\"Tok... tok... tok! Aman, Bos!\"", opts)
+
+func _menu_misi() -> void:
+	if not active: return
+	_play("klik")
+	var text := "CERITA DAN URUSAN\n"
+	for q in G.quests():
+		text += "★ %s: %s%s\n" % [q.t, q.obj, "" if q.hours == "" else " (" + q.hours + ")"]
+	text += "\nMISI LEVEL %d\n" % (G.S.rank + 1)
+	var list: Array = G.D.MISSIONS[G.S.rank]
+	for j in list.size():
+		var m: Array = list[j]
+		var v: float = m[2] if G.S.done.has(j) else minf(m[2], G.mission_value(m[1]))
+		var shown: String = G.rp(v) + " / " + G.rp(m[2]) if m[1] == "amt" else "%d / %d" % [int(v), int(m[2])]
+		text += "%s %s — %s (hadiah %s)\n" % ["✔" if G.S.done.has(j) else "○", m[0], shown, G.rp(m[3])]
+	var opts := []
+	if G.S.rank < G.D.RANKS.size() - 1:
+		text += "\nSYARAT NAIK LEVEL\n"
+		for n in G.needs():
+			text += "%s %s\n" % ["✔" if n[1] else "○", n[0]]
+		opts.append(["Naik level", func():
+			_play("gong")
+			_note("Selamat!", G.promote()), G.can_promote()])
+	opts.append(["Tutup", _close])
+	ui.dialog("Misi", text, opts)
+
+func _menu_toko() -> void:
+	if not active: return
+	_play("klik")
+	var opts := []
+	for u in G.D.UPG:
+		var c = G.up_cost(u.id)
+		var lv: int = G.S.up[u.id]
+		if c == null:
+			opts.append(["%s: %s (maksimal)" % [u.n, u.lv[lv][0]], _close, false])
+		else:
+			opts.append(["%s: %s → %s  (%s)\n%s" % [u.n, u.lv[lv][0], u.lv[lv + 1][0], G.rp(c), u.eff[lv + 1]], func():
+				_play("uang")
+				_note("Toko", G.buy(u.id)), G.S.cash >= c])
+	opts.append(["Tutup", _close])
+	ui.dialog("Toko & Upgrade", "Tunai: " + G.rp(G.S.cash), opts)
+
+func _menu_gudang() -> void:
+	if not active: return
+	_play("klik")
+	var opts := []
+	for g in G.S.gudang:
+		opts.append(["Jual %s (±%s)" % [g.n, G.rp(g.v)], func(): _note("Gudang", G.sell_good(g))])
+		opts.append(["Kembalikan %s ke %s" % [g.n, G.info(g.i).name], func(): _note("Gudang", G.return_good(g))])
+	opts.append(["Tutup", _close])
+	ui.dialog("Gudang barang sitaan", "Gudang masih kosong." if G.S.gudang.is_empty() else "", opts)
+
+func _menu_hp() -> void:
+	if not active: return
+	_play("klik")
+	var S: Dictionary = G.S
+	var opts := []
+	if not S.drop and S.sem < 8:
+		opts.append(["Bayar kuliah Dinda semester %d (%s), batas hari %d" % [S.sem + 1, G.rp(G.D.TUITION[S.sem]), S.semDue], func(): _note("Dinda", G.pay_sem()), S.cash >= G.D.TUITION[S.sem]])
+	if S.debt:
+		opts.append(["Lunasi Bos Besar (%s)" % G.rp(S.debt.pay), func(): _note("Bos Besar", G.repay()), S.cash >= S.debt.pay])
+	else:
+		opts.append(["Pinjam modal ke Bos Besar", func(): _note("Bos Besar", G.borrow())])
+	for w in G.D.STAFF:
+		if S.up.anak >= w.lv:
+			opts.append(["Suruh %s (%s)" % [w.n, w.job], func(): _staff(w.id), not S.used.has("staff" + w.id)])
+	for p in G.here():
+		var a := G.info(p.i)
+		var l = G.loan_of(p.i)
+		var st := "pergi" if p.gone else ("utang %s%s" % [G.rp(G.owe(l)), ", JATUH TEMPO" if l.state != "jalan" else ""] if l != null else ("butuh pinjaman" if p.ask != null else "-"))
+		opts.append(["%s · %s · percaya %d" % [a.name, st, int(p.trust)], func(): _contact(p.i - G.S.tier * 16)])
+	opts.append(["Tutup", _close])
+	var text := "Pesan terbaru:\n"
+	for m in S.msgs.slice(0, 3):
+		text += "%s: %s\n" % [m.from, m.text]
+	ui.dialog("HP", text, opts)
+
+func _staff(id: String) -> void:
+	if id != "ucok":
+		_note("Anak buah", G.order(id))
+		return
+	var opts := []
+	for l in G.S.loans:
+		if l.state != "jalan":
+			opts.append(["Tagih %s (%s)" % [G.info(l.i).name, G.rp(G.owe(l))], func(): _note("Anak buah", G.order("ucok", l.i))])
+	opts.append(["Batal", _close])
+	ui.dialog("Ucok", "Siapa yang harus ditagih?" if opts.size() > 1 else "Belum ada yang jatuh tempo.", opts)
+
+func _contact(i: int) -> void:
+	var f: int = G.S.tier * 16 + i
+	var opts := []
+	for a in G.phone_actions(f):
+		opts.append([a[1], func(): _note(G.info(f).name, G.phone(f, a[0])), not G.S.used.has(a[0] + str(f))])
+	opts.append(["Kembali", _menu_hp])
+	ui.dialog(G.info(f).name, G.info(f).job, opts)
+
+func _menu_utama() -> void:
+	if not active: return
+	ui.dialog("Menu", "Versi Godot uji 3", [
+		["Suara: " + ("MATI" if muted else "NYALA"), func():
+			muted = not muted
+			AudioServer.set_bus_mute(0, muted)
+			_menu_utama()],
+		["Bayangan: " + ("NYALA" if sun.shadow_enabled else "MATI"), func():
+			sun.shadow_enabled = not sun.shadow_enabled
+			_menu_utama()],
+		["Kamera: " + ("dekat" if near_cam else "drone"), func():
+			near_cam = not near_cam
+			_close()],
+		["FPS: " + ("tampil" if ui.fps.visible else "sembunyi"), func():
+			ui.fps.visible = not ui.fps.visible
+			_menu_utama()],
+		["Kembali ke judul", _title],
+		["Tutup", _close]])
+
+func _on_action() -> void:
+	if target.is_empty():
+		return
+	match target.kind:
+		"rumah_nasabah": _door(target.i)
+		"warung": _warung()
+		"rumah": _rumah()
+		"masjid": _masjid()
+		"pos": _pos()
+		"lapak": _lapak(target.menu)
+	_refresh()
+
+func _find_target() -> void:
+	target = {}
+	var best := 1.9
+	for i in doors.size():
+		var d: float = player.position.distance_to(doors[i])
+		if d < best:
+			best = d
+			target = {"kind": "rumah_nasabah", "i": i, "label": "Ketuk rumah\n" + G.info(G.S.tier * 16 + i).name}
+	for sp in spots:
+		var d: float = player.position.distance_to(sp.pos)
+		if d < best:
+			best = d
+			target = sp
+	ui.action.visible = not target.is_empty() and not ui.modal.visible
+	if ui.action.visible:
+		ui.action.text = target.label
+
+# waktu berjalan: 1 detik nyata = 1,5 menit di permainan
+func _clock_tick(dt: float, moving: bool) -> void:
+	var S: Dictionary = G.S
+	var minutes := dt * 1.5
+	S.time += minutes
+	if moving:
+		S.energy = maxf(0, S.energy - dt * 0.22 * G.weather().drain)
+	tick += dt
+	if tick < 0.5:
+		return
+	tick = 0.0
+	for m in G.tick_tasks():
+		ui.say(m)
+		_play("uang")
+	var az := G.azab_tick(1.0)
+	if az.size():
+		_play("petir")
+		_note(az[0], az[1])
+	elif S.energy <= 0:
+		var lost := G.cut(0.1, 0)
+		_note("Pingsan", "Kamu pingsan kelelahan. Uang " + G.rp(lost) + " hilang. Makanlah teratur.")
+		S.energy = 40.0
+	elif S.time >= 1380:
+		ui.dialog("Sudah larut", "Warga sudah tidur. Saatnya pulang.", [["Pulang dan tidur", _sleep]])
+	_refresh()
+
+func _daylight() -> void:
+	var t: float = G.S.time if not G.S.is_empty() else 480.0
+	var night := clampf((t - 1020.0) / 140.0, 0.0, 1.0)
+	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
+	var dusk := clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
+	sun.light_energy = lerpf(1.25, 0.28, night) * (1.0 - 0.45 * w.cloud)
+	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
+	env.ambient_light_color = Color("#cfe0f5").lerp(Color("#6472ad"), night)
+	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
+	var bulb := _mat("bulb")
+	bulb.emission_energy_multiplier = 0.1 + night * 2.2
+	rain.emitting = w.rain > 0
+	rain.position = player.position + Vector3(0, 9, 0)
+	if w.rain > 0 and not muted:
+		if not sounds.hujan.playing:
+			sounds.hujan.play()
+	else:
+		sounds.hujan.stop()
+	for l in lamps:
+		l.visible = night > 0.3
+		l.light_energy = night * 1.6
 
 func _process(dt: float) -> void:
 	clock += dt
-	var dir := joy + Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+	var playing: bool = active and not ui.modal.visible
+	var dir: Vector2 = ui.joy + Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	dir = dir.limit_length(1.0)
-	var moving := dir.length() > 0.12
+	var moving := playing and dir.length() > 0.12
 	if moving:
-		var step := Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, -0.76) * 3.4 * dt
+		var speed: float = 3.4 * [1.0, 1.25, 1.5, 1.7][G.S.up.kendaraan]
+		var step := Vector3(dir.x, 0, dir.y).rotated(Vector3.UP, -0.76) * speed * dt
 		var nx := player.position + Vector3(step.x, 0, 0)
 		if not _blocked(nx):
-			player.position = nx
+			player.position.x = nx.x
 		var nz := player.position + Vector3(0, 0, step.z)
 		if not _blocked(nz):
-			player.position = nz
+			player.position.z = nz.z
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(step.x, step.z), 1.0 - exp(-10.0 * dt))
 	_animate(player, moving, clock * 8.0)
 	for w in walkers:
@@ -495,5 +1235,26 @@ func _process(dt: float) -> void:
 		n.visible = n.position.distance_to(player.position) < 24.0
 		if n.visible:
 			_animate(n, true, clock * 6.5 * w.speed + w.phase)
+	for a in animals:
+		var node: Node3D = a.node
+		a.wait -= dt
+		if a.wait <= 0:
+			a.goal = a.home + Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-0.4, 0.4))
+			a.wait = rng.randf_range(2.0, 6.0)
+		var to: Vector3 = a.goal - node.position
+		if to.length() > 0.08:
+			node.position += to.normalized() * minf(to.length(), dt * 0.7)
+			node.rotation.y = atan2(to.x, to.z)
+			node.position.y = absf(sin(clock * 14.0)) * 0.03
+	if playing:
+		_clock_tick(dt, moving)
+		_find_target()
+		if rng.randf() < dt / 45.0 and G.S.time < 540:
+			_play("ayam")
+	else:
+		ui.action.visible = false
+	for m in marks:
+		m.visible = active
+	_daylight()
 	_camera()
-	info.text = "Uji coba Godot 2\nFPS: %d" % Engine.get_frames_per_second()
+	ui.fps.text = "FPS: %d" % Engine.get_frames_per_second()
