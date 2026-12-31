@@ -43,9 +43,9 @@ func _ready() -> void:
 			var cx: float = (HOUSE_X[i] + 0.5) * U
 			_house(cx, row * U - 0.8, row + i)
 			doors.append(Vector3(cx - 0.55, 0, row * U + 0.55))
-		for x in [0.4, 6.4, 8.4, 14.5]:
+		for x in ([0.4, 8.4] if row == 18 else [0.4, 6.4, 8.4, 16.2]):
 			_palm(x * U, (row - 1.0) * U) if int(x * 10) % 3 else _banana(x * U, (row - 1.0) * U)
-		_stall(7.0 * U - 1.6, row * U - 0.6, r)
+		_stall(25.8, row * U - 0.6, r)
 		_pole(20.4, row * U - 0.4)
 		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
 	_village()
@@ -81,7 +81,7 @@ func _ready() -> void:
 	ui = Antarmuka.new()
 	add_child(ui)
 	ui.build([["Misi", _menu_misi], ["HP", _menu_hp], ["Toko", _menu_toko], ["Gudang", _menu_gudang], ["Menu", _menu_utama]], _on_action)
-	player.position = Vector3(14.0, 0, 55.5)
+	player.position = Vector3(16.0, 0, 55.4)
 	_camera()
 	if OS.get_environment("RS_TEST") != "":
 		_selftest()
@@ -96,7 +96,7 @@ func _shot() -> void:
 	var out = OS.get_environment("RS_SHOT")
 	_refresh()
 	await _snap(out, 90)
-	player.position = Vector3(19.5, 0, 55.6)
+	player.position = Vector3(19.5, 0, 55.2)
 	await _snap(out.replace(".png", "_warung.png"), 40)
 	var yaw = -0.76
 	var right = Vector3(cos(yaw), 0, -sin(yaw))
@@ -118,7 +118,7 @@ func _shot() -> void:
 	ui.close()
 	for w in walkers:
 		w.erase("pose")
-	player.position = Vector3(26.0, 0, 55.6)
+	player.position = Vector3(36.0, 0, 55.2)
 	await _snap(out.replace(".png", "_malam.png"), 60)
 	print("draw_calls=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " primitives=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()
@@ -193,10 +193,10 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#bfe8ff")
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.6
+	env.tonemap_white = 2.4
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.5
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -267,7 +267,7 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass = _mat("grass", Color("#c4d2a0"), "grass", 0.3)
+	var grass = _mat("grass", Color("#8fa268"), "grass", 0.3)
 	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.25)
 	var walk = _mat("paving", Color.WHITE, "paving", 0.5)
 	var white = _mat("white", Color("#efe9d8"))
@@ -357,58 +357,74 @@ func _village() -> void:
 	_gapura(51.0, "GANG MAWAR")
 	_gapura(6.0, "RT 05 / RW 02")
 	# rumahmu
-	_house(13.5, 63.2, 0)
-	_text("Rumahku", Vector3(13.5, 1.95, 60.25), 40, Color("#ffe9b0"), PI)
+	_house(45.0, 13 * U - 0.8, 0)
+	_text("Rumahku", Vector3(45.0, 1.95, 13 * U - 0.7), 40, Color("#ffe9b0"))
 	# warung Bu Marni
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
-	_box(Vector3(3.4, 2.3, 1.8), Vector3(19.0, 1.15, 60.4), _mat("warungw", Color("#2f8f7d"), "plaster", 0.4))
-	_box(Vector3(3.2, 0.12, 0.7), Vector3(19.0, 1.0, 59.2), wood)
-	_box(Vector3(3.7, 0.08, 1.3), Vector3(19.0, 2.25, 59.2), _mat("zinc", Color.WHITE, "zinc", 0.8), Vector3(-0.22, 0, 0))
-	_box(Vector3(3.6, 0.55, 0.1), Vector3(19.0, 2.75, 59.45), _mat("gred", Color("#b3261e")))
-	_text("WARUNG BU MARNI", Vector3(19.0, 2.75, 59.38), 46, Color("#fff3b0"), PI)
+	_box(Vector3(3.4, 2.3, 1.8), Vector3(18.0, 1.15, 51.4), _mat("warungw", Color("#2f8f7d"), "plaster", 0.4))
+	_box(Vector3(3.2, 0.12, 0.7), Vector3(18.0, 1.0, 52.6), wood)
+	_box(Vector3(3.7, 0.08, 1.3), Vector3(18.0, 2.25, 52.7), _mat("zinc", Color("#8e9ba3"), "zinc", 0.8), Vector3(0.22, 0, 0))
+	_box(Vector3(3.6, 0.55, 0.1), Vector3(18.0, 2.75, 52.35), _mat("gred", Color("#b3261e")))
+	_text("WARUNG BU MARNI", Vector3(18.0, 2.75, 52.42), 46, Color("#fff3b0"))
+	_box(Vector3(2.6, 0.9, 0.05), Vector3(18.0, 1.55, 52.31), _mat("wire", Color("#1d1d1d")))
 	for i in 9:
-		_box(Vector3(0.14, rng.randf_range(0.25, 0.45), 0.14), Vector3(17.8 + i * 0.3, 1.25, 59.1), _mat("jar%d" % (i % 3), Color(["#e8a21e", "#d9202a", "#3f9e46"][i % 3])))
-	_box(Vector3(1.4, 0.12, 0.45), Vector3(16.9, 0.45, 58.4), wood)
-	walls.append(Rect2(17.2, 59.0, 3.6, 2.4))
+		_box(Vector3(0.14, rng.randf_range(0.25, 0.45), 0.14), Vector3(16.8 + i * 0.3, 1.25, 52.65), _mat("jar%d" % (i % 3), Color(["#e8a21e", "#d9202a", "#3f9e46"][i % 3])))
+	_box(Vector3(1.4, 0.12, 0.45), Vector3(15.6, 0.45, 53.4), wood)
+	walls.append(Rect2(16.2, 50.4, 3.6, 2.5))
 	# pos ronda dan kentongan
-	for x in [27.0, 29.2]:
-		for z in [59.4, 61.0]:
+	for x in [31.8, 34.0]:
+		for z in [50.6, 52.2]:
 			_box(Vector3(0.14, 2.3, 0.14), Vector3(x, 1.15, z), wood)
-	_box(Vector3(2.4, 0.16, 1.8), Vector3(28.1, 0.6, 60.2), wood)
+	_box(Vector3(2.4, 0.16, 1.8), Vector3(32.9, 0.6, 51.4), wood)
 	var roof = _mat("roof", Color.WHITE, "roof", 1.0)
-	_roof(28.1, 60.2, 2.9, 2.5, 2.3, 0.8, roof, wood)
-	_cyl(0.16, 0.16, 0.8, Vector3(29.6, 1.35, 59.3), _mat("bambu", Color("#a9822f")), 8)
-	_box(Vector3(0.05, 0.45, 0.06), Vector3(29.6, 1.35, 59.14), _mat("wire", Color("#1d1d1d")))
-	_text("POS RONDA", Vector3(28.1, 2.2, 59.25), 40, Color("#fff3b0"), PI)
-	walls.append(Rect2(26.9, 59.3, 2.9, 1.9))
+	_roof(32.9, 51.4, 2.9, 2.5, 2.3, 0.8, roof, wood)
+	_cyl(0.16, 0.16, 0.8, Vector3(34.4, 1.35, 52.4), _mat("bambu", Color("#a9822f")), 8)
+	_box(Vector3(0.05, 0.45, 0.06), Vector3(34.4, 1.35, 52.56), _mat("wire", Color("#1d1d1d")))
+	_text("POS RONDA", Vector3(32.9, 2.2, 52.7), 40, Color("#fff3b0"))
+	walls.append(Rect2(31.7, 50.5, 2.9, 2.0))
 	# masjid
 	var cream = _mat("mcream", Color("#f4efdc"), "plaster", 0.4)
 	var green = _mat("mgreen", Color("#1f8a5b"))
-	_box(Vector3(6.0, 3.0, 4.6), Vector3(37.0, 1.5, 62.0), cream)
-	_box(Vector3(6.4, 0.25, 5.0), Vector3(37.0, 3.1, 62.0), green)
+	_box(Vector3(6.0, 3.0, 4.6), Vector3(44.0, 1.5, 50.2), cream)
+	_box(Vector3(6.4, 0.25, 5.0), Vector3(44.0, 3.1, 50.2), green)
 	var dome = SphereMesh.new()
 	dome.radius = 1.6
 	dome.height = 3.2
 	dome.radial_segments = 20
 	dome.rings = 10
-	_add(dome, green, Transform3D(Basis(), Vector3(37.0, 3.35, 62.0)))
-	_cyl(0.03, 0.05, 0.9, Vector3(37.0, 5.3, 62.0), _mat("emas", Color("#e6b84a")), 6)
-	_cyl(0.45, 0.55, 5.6, Vector3(41.0, 2.8, 60.4), cream, 8)
-	_cyl(0.02, 0.62, 1.1, Vector3(41.0, 6.15, 60.4), green, 8)
+	_add(dome, green, Transform3D(Basis(), Vector3(44.0, 3.35, 50.2)))
+	_cyl(0.03, 0.05, 0.9, Vector3(44.0, 5.3, 50.2), _mat("emas", Color("#e6b84a")), 6)
+	_cyl(0.45, 0.55, 5.6, Vector3(47.6, 2.8, 51.8), cream, 8)
+	_cyl(0.02, 0.62, 1.1, Vector3(47.6, 6.15, 51.8), green, 8)
 	for i in 5:
-		_box(Vector3(0.75, 1.7, 0.08), Vector3(34.8 + i * 1.1, 0.95, 59.68), _mat("mdoor", Color("#176846")))
-	_text("Masjid Al-Ikhlas", Vector3(37.0, 2.5, 59.66), 50, Color("#14603f"), PI)
-	walls.append(Rect2(34.0, 59.7, 7.6, 4.6))
+		_box(Vector3(0.75, 1.7, 0.08), Vector3(41.8 + i * 1.1, 0.95, 52.52), _mat("mdoor", Color("#176846")))
+	_text("Masjid Al-Ikhlas", Vector3(44.0, 2.5, 52.56), 50, Color("#14603f"))
+	walls.append(Rect2(41.0, 47.9, 7.0, 4.8))
+	var k = 1
+	for row in ROWS:
+		for x in ([9.0, -3.5, -10.0, 53.0] if row >= 13 else [9.0, 18.0, 33.0, -3.5, -10.0, 45.0, 53.0]):
+			_house(x, row * U - 0.8, k)
+			k += 1
+		for i in 9:
+			var px: float = -6.0 + i * 6.4 + rng.randf_range(-1.0, 1.0)
+			if px > 19.0 and px < 26.0:
+				continue
+			if i % 2 == 0:
+				_banana(px, row * U + 5.5 + rng.randf_range(-0.5, 1.0))
+			else:
+				_palm(px, row * U + 6.0 + rng.randf_range(-0.5, 1.0))
+	for i in 9:
+		_house(-6.0 + i * 7.2 if i < 4 else 3.0 + i * 6.4, 67.0, i + 2)
 	# lapak bernama
 	for r in ROWS.size():
-		_text(["BAKSO CAK MAN", "ES CENDOL DAWET", "SATE MADURA", "ANGKRINGAN"][r], Vector3(7.0 * U - 1.6, 1.82, ROWS[r] * U - 0.18), 30, Color("#fff3b0"))
-		spots.append({"pos": Vector3(19.4, 0, ROWS[r] * U + 0.5), "kind": "lapak", "menu": ["bakso", "cendol", "sate", "kopi"][r], "label": ["Beli bakso", "Beli cendol", "Beli sate", "Ngopi di angkringan"][r]})
-	spots.append({"pos": Vector3(19.0, 0, 58.0), "kind": "warung", "label": "Warung Bu Marni"})
-	spots.append({"pos": Vector3(13.0, 0, 56.6), "kind": "rumah", "label": "Masuk rumah"})
-	spots.append({"pos": Vector3(37.0, 0, 58.6), "kind": "masjid", "label": "Masjid (sedekah)"})
-	spots.append({"pos": Vector3(28.1, 0, 58.4), "kind": "pos", "label": "Pos ronda"})
-	_flag(16.2, 58.2)
-	_flag(31.0, 58.4)
+		_text(["BAKSO CAK MAN", "ES CENDOL DAWET", "SATE MADURA", "ANGKRINGAN"][r], Vector3(25.8, 1.82, ROWS[r] * U - 0.18), 30, Color("#fff3b0"))
+		spots.append({"pos": Vector3(25.8, 0, ROWS[r] * U + 0.5), "kind": "lapak", "menu": ["bakso", "cendol", "sate", "kopi"][r], "label": ["Beli bakso", "Beli cendol", "Beli sate", "Ngopi di angkringan"][r]})
+	spots.append({"pos": Vector3(18.0, 0, 54.3), "kind": "warung", "label": "Warung Bu Marni"})
+	spots.append({"pos": Vector3(44.5, 0, 39.8), "kind": "rumah", "label": "Masuk rumah"})
+	spots.append({"pos": Vector3(44.0, 0, 53.9), "kind": "masjid", "label": "Masjid (sedekah)"})
+	spots.append({"pos": Vector3(32.9, 0, 53.7), "kind": "pos", "label": "Pos ronda"})
+	_flag(15.2, 53.6)
+	_flag(30.6, 53.6)
 	# jemuran dan pot di halaman
 	for row in ROWS:
 		for x in [2.6, 32.4]:
@@ -547,7 +563,7 @@ func _house(cx: float, front: float, n: int) -> void:
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var roof: StandardMaterial3D
 	if n % 4 == 3:
-		roof = _mat("zinc", Color.WHITE, "zinc", 0.8)
+		roof = _mat("zinc", Color("#8e9ba3"), "zinc", 0.8)
 		roof.uv1_triplanar = false
 		roof.cull_mode = BaseMaterial3D.CULL_DISABLED
 	else:
@@ -676,7 +692,8 @@ func _on_head(sk: Skeleton3D, node: MeshInstance3D, offset: Vector3) -> void:
 	sk.add_child(bone)
 	bone.bone_idx = _find(sk, "Bip01 Head")
 	bone.add_child(node)
-	node.global_transform = Transform3D(Basis(), _at(sk, "Bip01 Head") + offset)
+	var pose = sk.global_transform * sk.get_bone_global_pose(bone.bone_idx)
+	node.transform = pose.affine_inverse() * Transform3D(Basis(), pose.origin + offset)
 
 func _peci(sk: Skeleton3D) -> void:
 	var mi = MeshInstance3D.new()
@@ -693,7 +710,7 @@ func _peci(sk: Skeleton3D) -> void:
 func _kerudung(sk: Skeleton3D, color: Color) -> void:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows = [[0.195, 0.015], [0.18, 0.075], [0.145, 0.11], [0.09, 0.122], [0.03, 0.115], [-0.035, 0.11], [-0.1, 0.16], [-0.2, 0.215]]
+	var rows = [[0.195, 0.015], [0.18, 0.075], [0.145, 0.11], [0.09, 0.122], [0.03, 0.115], [-0.055, 0.105], [-0.11, 0.15], [-0.2, 0.2]]
 	var sides = 20
 	var point = func(r: int, k: int) -> Vector3:
 		var a = TAU * k / sides
@@ -701,7 +718,7 @@ func _kerudung(sk: Skeleton3D, color: Color) -> void:
 	for r in rows.size() - 1:
 		for k in sides:
 			var a = TAU * (k + 0.5) / sides
-			if r >= 2 and r <= 4 and cos(a) > 0.55:
+			if r >= 2 and r <= 4 and cos(a) > 0.45:
 				continue
 			for v in [point.call(r, k), point.call(r + 1, k), point.call(r + 1, k + 1), point.call(r, k), point.call(r + 1, k + 1), point.call(r, k + 1)]:
 				st.set_uv(Vector2.ZERO)
@@ -712,7 +729,7 @@ func _kerudung(sk: Skeleton3D, color: Color) -> void:
 	var m = _mat("jilbab" + color.to_html(), color)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m
-	_on_head(sk, mi, Vector3(0, 0.02, 0))
+	_on_head(sk, mi, Vector3(0, -0.005, -0.008))
 
 func _find(sk: Skeleton3D, name_: String) -> int:
 	var b = sk.find_bone(name_)
@@ -974,7 +991,7 @@ func _rumah() -> void:
 func _sleep() -> void:
 	var news = G.next_day()
 	G.save()
-	player.position = Vector3(13.0, 0, 56.0)
+	player.position = Vector3(44.5, 0, 40.2)
 	_play("ayam")
 	_refresh()
 	var text = "\n".join(news.map(func(x): return "• " + x)) + "\n\nPepatah hari ini:\n\"" + G.pick(Logika.PEPATAH) + "\""
@@ -1185,7 +1202,7 @@ func _daylight() -> void:
 	var night = clampf((t - 1020.0) / 140.0, 0.0, 1.0)
 	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
 	var dusk = clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
-	sun.light_energy = lerpf(1.25, 0.28, night) * (1.0 - 0.45 * w.cloud)
+	sun.light_energy = lerpf(0.95, 0.25, night) * (1.0 - 0.45 * w.cloud)
 	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
 	env.ambient_light_color = Color("#cfe0f5").lerp(Color("#6472ad"), night)
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)

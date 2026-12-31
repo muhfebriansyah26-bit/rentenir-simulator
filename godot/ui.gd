@@ -67,7 +67,7 @@ func build(menus: Array, on_action: Callable) -> void:
 	var card = Panel.new()
 	card.add_theme_stylebox_override("panel", style(Color(0.16, 0.09, 0.04, 0.85), 18, EMAS))
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(card, Control.PRESET_TOP_LEFT, Vector2(14, 10), Vector2(410, 108))
+	place(card, Control.PRESET_TOP_LEFT, Vector2(14, 10), Vector2(636, 108))
 	money = label(34, EMAS)
 	place(money, Control.PRESET_TOP_LEFT, Vector2(30, 16), Vector2(390, 40))
 	status = label(22)
