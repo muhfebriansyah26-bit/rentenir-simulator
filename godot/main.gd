@@ -1,5 +1,5 @@
 extends Node3D
-# Uji coba 1: satu kampung yang bisa dijelajahi, untuk mengukur kelancaran di HP.
+# Uji coba 2: satu kampung yang bisa dijelajahi, untuk mengukur kelancaran di HP.
 # Tata letak sama dengan versi lama (petak 3 m, lebar 15, panjang 21).
 
 const U := 3.0
@@ -450,4 +450,4 @@ func _process(dt: float) -> void:
 		if n.visible:
 			_animate(n, true, clock * 6.5 * w.speed + w.phase)
 	_camera()
-	info.text = "Uji coba Godot 1\nFPS: %d" % Engine.get_frames_per_second()
+	info.text = "Uji coba Godot 2\nFPS: %d" % Engine.get_frames_per_second()

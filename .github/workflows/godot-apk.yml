@@ -51,7 +51,7 @@ jobs:
         run: test -s Rentenir-Godot.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Rentenir-Godot-uji1
+          name: Rentenir-Godot-uji2
           path: Rentenir-Godot.apk
           compression-level: 0
           retention-days: 90
