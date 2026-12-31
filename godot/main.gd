@@ -315,27 +315,35 @@ func _person(i: int) -> Node3D:
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mi.set_surface_override_material(s, m)
-	# samakan tinggi badan sekitar 1,7 m
-	var box := _bounds(model)
-	if box.size.y > 0.01:
-		model.scale *= 1.7 / box.size.y
+	# samakan tinggi badan, diukur dari tulang kaki ke kepala (kotak mesh tidak selalu benar)
 	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var h := absf(_at(sk, "Bip01 Head").y - _at(sk, "Bip01 L Foot").y)
+	if h > 0.001:
+		model.scale *= 1.52 / h
 	holder.set_meta("sk", sk)
 	return holder
 
-func _bounds(root: Node3D) -> AABB:
-	var out := AABB()
-	var first := true
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		var t := Transform3D()
-		var node: Node = mi
-		while node != root:
-			t = (node as Node3D).transform * t
-			node = node.get_parent()
-		var b := t * mi.get_aabb()
-		out = b if first else out.merge(b)
-		first = false
-	return out
+func _find(sk: Skeleton3D, name_: String) -> int:
+	var b := sk.find_bone(name_)
+	return b if b >= 0 else sk.find_bone(name_.replace(" ", "_"))
+
+func _at(sk: Skeleton3D, name_: String) -> Vector3:
+	return sk.global_transform * sk.get_bone_global_pose(_find(sk, name_)).origin
+
+# arahkan tulang supaya anaknya menunjuk ke arah tertentu, apa pun pose bawaannya
+func _aim(sk: Skeleton3D, name_: String, child: String, dir: Vector3) -> void:
+	var b := _find(sk, name_)
+	if b < 0 or _find(sk, child) < 0:
+		return
+	var rest := sk.get_bone_rest(b).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(b, rest)
+	var now := (_at(sk, child) - _at(sk, name_)).normalized()
+	var parent := sk.get_bone_parent(b)
+	var basis_ := sk.global_transform.basis.orthonormalized()
+	if parent >= 0:
+		basis_ = basis_ * sk.get_bone_global_pose(parent).basis.orthonormalized()
+	var pq := basis_.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(b, pq.inverse() * Quaternion(now, dir.normalized()) * pq * rest)
 
 # putar tulang terhadap sumbu badan, dihitung dari pose induknya saat ini
 func _bone(sk: Skeleton3D, name_: String, turns: Array) -> void:
@@ -375,8 +383,12 @@ func _animate(p: Node3D, moving: bool, phase: float) -> void:
 		_bone(sk, "Bip01 %s Thigh" % n, [[side, hip]])
 		_bone(sk, "Bip01 %s Calf" % n, [[side, knee]])
 		_bone(sk, "Bip01 %s Foot" % n, [[side, -(hip + knee) * 0.6 * go]])
-		_bone(sk, "Bip01 %s UpperArm" % n, [[fwd, -1.28 * k], [side, s * k * 0.38 + breathe]])
-		_bone(sk, "Bip01 %s Forearm" % n, [[side, -(0.18 + maxf(0.0, -s * k) * 0.35)]])
+		var upper := "Bip01 %s UpperArm" % n
+		var fore := "Bip01 %s Forearm" % n
+		var out := side * signf((_at(sk, upper) - p.global_position).dot(side))
+		var swing := -s * k
+		_aim(sk, upper, fore, out * 0.16 + Vector3.DOWN + fwd * (swing * 0.35 + breathe))
+		_aim(sk, fore, "Bip01 %s Hand" % n, out * 0.06 + Vector3.DOWN + fwd * (0.16 + maxf(0.0, swing) * 0.45))
 
 func _blocked(p: Vector3) -> bool:
 	for r in walls:
