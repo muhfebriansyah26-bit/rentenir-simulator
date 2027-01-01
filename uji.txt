@@ -1,0 +1,27 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+
+uji game 0 hari 33 level 3 tunai Rp2,50 jt tamat=Bukti terlalu banyak. Kamu ditangkap.
+uji game 1 hari 24 level 3 tunai Rp391 rb tamat=Gagal bayar ke Bos Besar. Semua hartamu disita.
+uji game 2 hari 36 level 3 tunai Rp65 rb tamat=Gagal bayar ke Bos Besar. Semua hartamu disita.
+uji game 3 hari 13 level 1 tunai Rp319 rb tamat=Bukti terlalu banyak. Kamu ditangkap.
+uji game 4 hari 61 level 3 tunai Rp2,49 jt tamat=
+uji game 5 hari 55 level 2 tunai -Rp19 rb tamat=Modalmu habis. Usahamu bangkrut.
+GAIT OK lari=0 angkat_maju=0.326 angkat_mundur=0.220 lutut=4.20
+GAIT OK lari=1 angkat_maju=0.825 angkat_mundur=0.404 lutut=5.24
+MOTOR OK maju=11.7 berhenti_di=1.30 laju=0.00
+kerja kembalian penuh=Rp60 rb separuh=Rp24 rb
+kerja karung penuh=Rp85 rb separuh=Rp43 rb
+kerja cuci penuh=Rp70 rb separuh=Rp35 rb
+kerja ronda penuh=Rp90 rb separuh=Rp36 rb
+KERJA OK
+ADEGAN OK jarak_tangan=0.13
+lokasi kembalian terjangkau=true tombol=true
+lokasi karung terjangkau=true tombol=true
+lokasi cuci terjangkau=true tombol=true
+lokasi ronda terjangkau=true tombol=true
+LOKASI OK
+UJI SELESAI
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2514)
+ERROR: 7 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:795)
