@@ -32,7 +32,7 @@ func pasang_pedagang() -> void:
 	var urut = 0
 	for d in PEDAGANG:
 		var x: float = d[0]
-		var z: float = d[1] * g.U + 0.08
+		var z: float = d[1] * g.U + 0.28
 		g._stall(x, z, urut)
 		# spanduk kain
 		g._box(Vector3(1.3, 0.3, 0.04), Vector3(x, 0.76, z + 0.36), g._mat("spanduk" + d[4], Color(d[4])))
@@ -50,7 +50,7 @@ func pasang_pedagang() -> void:
 		urut += 1
 	# penjual untuk gerobak lama di tepi jalan raya
 	for r in g.ROWS.size():
-		_orang([9, 2, 0, 4][r], Vector3(26.85, 0, g.ROWS[r] * g.U + 0.08), 0.0)
+		_orang([9, 2, 0, 4][r], Vector3(26.85, 0, g.ROWS[r] * g.U + 0.28), 0.0)
 
 # ---------- motor ----------
 func _rangka(warna: Color) -> Node3D:

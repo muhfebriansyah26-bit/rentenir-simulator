@@ -2,8 +2,8 @@ class_name PetaMini
 extends Control
 # Peta mini bulat ala game dunia terbuka: ikut berputar bersama kamera.
 
-const R := 92.0
-const SKALA := 3.3
+const R := 72.0
+const SKALA := 2.8
 var game: Node
 var lingkaran = PackedVector2Array()
 
@@ -51,6 +51,8 @@ func _draw() -> void:
 	for r: Rect2 in game.walls:
 		_petak(r, Color("#5f5b50"))
 		_petak(r.grow(-0.35), Color("#77725f"))
+	for r: Rect2 in game.air:
+		_petak(r, Color("#4f8fb5"))
 	# jalan: tepi terang lalu aspal gelap
 	var jalan_: Array[Rect2] = [Rect2(21, -40, 3, 143)]
 	for row in game.ROWS:

@@ -36,6 +36,7 @@ var cam_yaw = -0.76
 var cam_zoom = 1.0
 var cam_lift = 1.0
 var gait = 0.0
+var air: Array[Rect2] = []
 var jalanan: Jalanan
 
 func _ready() -> void:
@@ -50,13 +51,13 @@ func _ready() -> void:
 			doors.append(Vector3(cx - 0.55, 0, row * U + 0.55))
 		for x in ([0.4, 8.4] if row == 18 else [0.4, 6.4, 8.4, 16.2]):
 			_palm(x * U, (row - 1.0) * U) if int(x * 10) % 3 else _banana(x * U, (row - 1.0) * U)
-		_stall(25.8, row * U + 0.08, r)
+		_stall(25.8, row * U + 0.28, r)
 		_pole(20.4, row * U - 0.4)
 		_bunting(row * U + 1.5, 3.0, 19.0) if r % 2 == 0 else _bunting(row * U + 1.5, 26.0, 43.0)
 	_village()
 	jalanan = Jalanan.new(self)
 	jalanan.pasang_pedagang()
-	for i in 320:
+	for i in 260:
 		var p = Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
 		if _on_grass(p):
 			_bush(p.x, p.y)
@@ -81,14 +82,14 @@ func _ready() -> void:
 		add_child(m)
 		marks.append(m)
 	cam = Camera3D.new()
-	cam.fov = 31
-	cam.far = 190
+	cam.fov = 28
+	cam.far = 220
 	add_child(cam)
 	_sounds()
 	_rain()
 	ui = Antarmuka.new()
 	add_child(ui)
-	ui.build([["Misi", _menu_misi, "misi"], ["HP", _menu_hp, "hp"], ["Toko", _menu_toko, "toko"], ["Gudang", _menu_gudang, "gudang"], ["Menu", _menu_utama, "menu"]], _on_action, self)
+	ui.build(_on_action, self)
 	player.position = Vector3(16.0, 0, 55.4)
 	_camera()
 	if OS.get_environment("RS_TEST") != "":
@@ -221,7 +222,7 @@ func _selftest() -> void:
 	G.fresh()
 	active = true
 	_refresh()
-	for f: Callable in [_menu_misi, _menu_hp, _menu_toko, _menu_gudang, _menu_utama, _warung, _rumah, _masjid, _pos, _title]:
+	for f: Callable in [_menu_misi, _menu_hp, _hadiah, _menu_toko, _menu_gudang, _menu_utama, _warung, _rumah, _masjid, _pos, _title]:
 		f.call()
 	G.S.up.anak = 3
 	for f: Callable in [ui.phone.beranda, ui.phone.obrolan, ui.phone.bank, ui.phone.anak_buah, ui.phone.pilih_tagih, ui.phone.makan, ui.phone.kabar]:
@@ -236,11 +237,10 @@ func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#bfe8ff")
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 2.4
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
-	env.ambient_light_energy = 0.5
+	env.ambient_light_energy = 0.62
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -250,7 +250,8 @@ func _environment() -> void:
 	sun.rotation_degrees = Vector3(-52, 38, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 62.0
+	sun.shadow_opacity = 0.7
 	add_child(sun)
 
 func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> StandardMaterial3D:
@@ -309,7 +310,7 @@ func _plane(x0: float, z0: float, x1: float, z1: float, y: float, m: Material) -
 	_add(p, m, Transform3D(Basis(), Vector3((x0 + x1) / 2, y, (z0 + z1) / 2)))
 
 func _on_grass(p: Vector2) -> bool:
-	if p.x > 20.0 and p.x < 25.0:
+	if p.x > 20.0 and p.x < 25.0 or p.y > 57.4 and p.y < 63.8:
 		return false
 	for row in ROWS:
 		if p.y > row * U - 4.5 and p.y < row * U + 4.0 and p.x > -1 and p.x < 46:
@@ -317,21 +318,113 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass = _mat("grass", Color("#8fa268"), "grass", 0.3)
+	var grass = _mat("grass", Color.WHITE, "grass", 0.22)
 	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.25)
-	var walk = _mat("paving", Color.WHITE, "paving", 0.5)
-	var white = _mat("white", Color("#efe9d8"))
+	var walk = _mat("paving", Color.WHITE, "paving", 0.55)
+	var sand = _mat("dirt", Color.WHITE, "dirt", 0.22)
+	var white = _mat("white", Color("#f6efd6"))
+	var curb = _mat("curb", Color("#ded6c0"), "batu", 0.9)
 	_plane(-40, -40, 85, 103, 0.0, grass)
-	_plane(21, -40, 24, 103, 0.012, road)
+	_plane(21, -40, 24, 103, 0.018, road)
 	for row in ROWS:
 		var z: float = row * U
-		_plane(-20, z, 65, z + 3, 0.02, road)
-		_plane(-1, z - 1.5, 21, z, 0.03, walk)
-		_plane(24, z - 1.5, 46, z, 0.03, walk)
-		for i in 30:
-			_box(Vector3(0.9, 0.01, 0.09), Vector3(-18.0 + i * 3.0, 0.03, z + 1.5), white)
-	for i in 40:
-		_box(Vector3(0.09, 0.01, 0.9), Vector3(22.5, 0.022, -30.0 + i * 3.0), white)
+		_plane(-20, z, 65, z + 3, 0.022, road)
+		for x in [[-1.0, 20.85], [24.15, 46.0]]:
+			_plane(x[0], z - 4.6, x[1], z - 1.5, 0.012, sand)
+			_plane(x[0], z - 1.5, x[1], z, 0.03, walk)
+		for x in [[-20.0, 20.9], [24.1, 65.0]]:
+			for sisi in [0.0, 3.0]:
+				_box(Vector3(x[1] - x[0], 0.09, 0.18), Vector3((x[0] + x[1]) / 2, 0.045, z + sisi), curb)
+		for i in 44:
+			var dx: float = -19.0 + i * 1.9
+			if dx < 20.2 or dx > 24.8:
+				_box(Vector3(0.8, 0.01, 0.09), Vector3(dx, 0.032, z + 1.5), white)
+	for i in 70:
+		var dz: float = -30.0 + i * 1.9
+		var simpang = false
+		for row in ROWS:
+			simpang = simpang or (dz > row * U - 0.6 and dz < row * U + 3.6)
+		if not simpang:
+			_box(Vector3(0.09, 0.01, 0.8), Vector3(22.5, 0.03, dz), white)
+	var batas = [-20.0]
+	for row in ROWS:
+		batas.append(row * U)
+		batas.append(row * U + 3.0)
+	batas.append(90.0)
+	for i in range(0, batas.size(), 2):
+		for x in [20.92, 24.08]:
+			_box(Vector3(0.16, 0.09, batas[i + 1] - batas[i]), Vector3(x, 0.045, (batas[i] + batas[i + 1]) / 2), curb)
+	_kali()
+
+# kali kecil dengan tanggul batu dan dua jembatan
+func _kali() -> void:
+	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
+	var beton = _mat("beton", Color("#e6e0cf"), "plaster", 0.5)
+	var permukaan = _mat("air_kali", Color.WHITE, "air", 0.28)
+	for x in [[-24.0, 10.2], [11.8, 20.85], [24.15, 70.0]]:
+		_plane(x[0], 58.8, x[1], 62.4, 0.03, permukaan)
+		for z in [58.65, 62.55]:
+			_box(Vector3(x[1] - x[0], 0.34, 0.34), Vector3((x[0] + x[1]) / 2, 0.17, z), batu)
+	air = [Rect2(-24, 58.6, 34.2, 4.0), Rect2(11.8, 58.6, 9.2, 4.0), Rect2(24, 58.6, 46, 4.0)]
+	_plane(10.2, 58.2, 11.8, 63.0, 0.05, _mat("paving", Color.WHITE, "paving", 0.55))
+	for x in [10.28, 11.72, 20.95, 24.05]:
+		for i in 5:
+			_box(Vector3(0.17, 0.72, 0.17), Vector3(x, 0.36, 58.4 + i * 1.1), beton)
+		for y in [0.38, 0.66]:
+			_box(Vector3(0.08, 0.08, 4.5), Vector3(x, y, 60.6), beton)
+	for i in 70:
+		var px = rng.randf_range(-12, 55)
+		if px > 9.5 and px < 12.5 or px > 20.0 and px < 25.0:
+			continue
+		var z: float = 57.9 if i % 2 else 63.1
+		_leaves(Vector3(px, 0.14, z), rng.randf_range(0.18, 0.34), "daun1", "#6cae3a")
+		if i % 3 == 0:
+			_bunga(px + 0.2, z)
+
+func _bunga(x: float, z: float) -> void:
+	var warna: Array = [["bmerah", "#ff5b52"], ["bkuning", "#ffd23c"], ["bpink", "#ff8fc0"]][rng.randi() % 3]
+	for i in 4:
+		var s = SphereMesh.new()
+		s.radius = 0.07
+		s.height = 0.11
+		s.radial_segments = 6
+		s.rings = 3
+		_add(s, _mat(warna[0], Color(warna[1])), Transform3D(Basis(), Vector3(x + rng.randf_range(-0.25, 0.25), rng.randf_range(0.22, 0.36), z + rng.randf_range(-0.2, 0.2))))
+
+# pohon rimbun dari gumpalan daun tiga warna
+func _pohon(x: float, z: float, s := 1.0) -> void:
+	_cyl(0.1 * s, 0.18 * s, 1.5 * s, Vector3(x, 0.75 * s, z), _mat("trunk", Color("#9a7044"), "wood", 1.0))
+	for d in [[0.0, 2.05, 0.0, 0.85, 1], [-0.65, 1.75, 0.15, 0.6, 0], [0.65, 1.8, -0.1, 0.62, 0], [0.1, 1.7, 0.6, 0.55, 0],
+			[-0.2, 2.5, -0.3, 0.6, 2], [0.4, 2.45, 0.3, 0.55, 2], [-0.35, 2.2, 0.5, 0.45, 2]]:
+		_leaves(Vector3(x + d[0] * s, d[1] * s, z + d[2] * s), d[3] * s, "daun%d" % d[4], ["#4f9a34", "#67b13c", "#8cca46"][d[4]])
+
+func _menara_air(x: float, z: float) -> void:
+	var kayu = _mat("wood", Color("#b87a45"), "wood", 0.8)
+	for dx in [-0.7, 0.7]:
+		for dz in [-0.7, 0.7]:
+			_box(Vector3(0.16, 3.4, 0.16), Vector3(x + dx, 1.7, z + dz), kayu)
+	for y in [1.2, 3.4]:
+		_box(Vector3(1.8, 0.14, 1.8), Vector3(x, y, z), kayu)
+	var seng = _mat("tangki", Color("#aebfcc"), "zinc", 0.9)
+	_cyl(0.8, 0.8, 1.2, Vector3(x, 4.07, z), seng, 14)
+	_cyl(0.05, 0.9, 0.45, Vector3(x, 4.9, z), seng, 14)
+	walls.append(Rect2(x - 0.8, z - 0.8, 1.6, 1.6))
+
+func _gerobak_kayu(x: float, z: float) -> void:
+	var kayu = _mat("wood", Color("#b87a45"), "wood", 0.8)
+	var roda = _mat("roda", Color("#6b4426"))
+	_box(Vector3(1.3, 0.12, 0.8), Vector3(x, 0.55, z), kayu)
+	for dz in [-0.38, 0.38]:
+		_box(Vector3(1.3, 0.3, 0.07), Vector3(x, 0.75, z + dz), kayu)
+		_cyl(0.34, 0.34, 0.09, Vector3(x + 0.1, 0.36, z + dz * 1.25), roda, 12, Vector3(PI / 2, 0, 0))
+		_box(Vector3(0.8, 0.07, 0.07), Vector3(x - 1.0, 0.55, z + dz * 0.8), kayu)
+
+func _lampu_jalan(x: float, z: float) -> void:
+	var tiang = _mat("tiang", Color("#8d969c"))
+	_cyl(0.06, 0.09, 3.8, Vector3(x, 1.9, z), tiang, 6)
+	_box(Vector3(0.9, 0.07, 0.07), Vector3(x - 0.4, 3.75, z), tiang)
+	var bulb = _mat("bulb", Color("#ffdc8a"))
+	_box(Vector3(0.34, 0.13, 0.22), Vector3(x - 0.85, 3.68, z), bulb)
 
 # ---------- suasana kampung Indonesia ----------
 func _text(text: String, pos: Vector3, size := 64, color := Color.WHITE, yaw := 0.0) -> void:
@@ -450,6 +543,22 @@ func _village() -> void:
 		_box(Vector3(0.75, 1.7, 0.08), Vector3(41.8 + i * 1.1, 0.95, 52.52), _mat("mdoor", Color("#176846")))
 	_text("Masjid Al-Ikhlas", Vector3(44.0, 2.5, 52.56), 50, Color("#14603f"))
 	walls.append(Rect2(41.0, 47.9, 7.0, 4.8))
+	# pepohonan, menara air, gerobak, dan lampu jalan
+	for row in ROWS:
+		for i in 11:
+			var px: float = -5.0 + i * 5.7 + rng.randf_range(-1.2, 1.2)
+			if px > 18.5 and px < 27.0:
+				continue
+			_pohon(px, row * U - 7.6 + rng.randf_range(-0.6, 0.6), rng.randf_range(0.85, 1.15))
+		_lampu_jalan(24.55, row * U - 0.35)
+	for i in 34:
+		var sisi: float = -1.0 if i % 2 == 0 else 1.0
+		var z: float = -6.0 + (i / 2) * 4.5
+		if z < 56.0 or z > 64.0:
+			_pohon((-5.5 if sisi < 0 else 50.0) + sisi * rng.randf_range(0.0, 7.0), z, rng.randf_range(0.9, 1.35))
+	_menara_air(49.5, 45.5)
+	_gerobak_kayu(8.5, 33.0)
+	_gerobak_kayu(38.0, 48.0)
 	var urut = 1
 	for row in ROWS:
 		for x in ([9.0, -3.5, -10.0, 53.0] if row >= 13 else [9.0, 18.0, 33.0, -3.5, -10.0, 45.0, 53.0]):
@@ -458,6 +567,8 @@ func _village() -> void:
 		for i in 9:
 			var px: float = -6.0 + i * 6.4 + rng.randf_range(-1.0, 1.0)
 			if px > 19.0 and px < 26.0:
+				continue
+			if row == 18:
 				continue
 			if i % 2 == 0:
 				_banana(px, row * U + 5.5 + rng.randf_range(-0.5, 1.0))
@@ -489,9 +600,9 @@ func _village() -> void:
 			if px > 19.0 and px < 25.0:
 				continue
 			_cyl(0.16, 0.11, 0.26, Vector3(px, 0.13, row * U - 1.35), _mat("pot", Color("#b85a32")), 8)
-			_leaves(Vector3(px, 0.4, row * U - 1.35), 0.2, "leaf", "#d6ff9a")
+			_leaves(Vector3(px, 0.4, row * U - 1.35), 0.2, "daun2", "#8cca46")
 	# sawah di tepi kampung
-	var water = _mat("air", Color("#6f9a8a"))
+	var water = _mat("sawahair", Color("#7fb0a4"))
 	var padi = _mat("padi", Color("#b9d84e"))
 	for side in [[-16.0, -3.0], [48.0, 61.0]]:
 		for k in 6:
@@ -499,6 +610,8 @@ func _village() -> void:
 			_plane(side[0], z0, side[1], z0 + 10.2, 0.015, water)
 			for i in 14:
 				for j in 9:
+					if absf(z0 + 0.7 + j * 1.1 - 60.6) < 2.4:
+						continue
 					_box(Vector3(0.14, 0.28, 0.14), Vector3(side[0] + 0.6 + i * 0.9, 0.14, z0 + 0.7 + j * 1.1), padi)
 
 # ayam dan kucing berkeliaran
@@ -603,66 +716,103 @@ func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m
 			g.add_vertex(v)
 		_add(g.commit(), wall, Transform3D(Basis(), Vector3(cx, base, cz)))
 	# bubungan
-	_box(Vector3(w + 0.05, 0.12, 0.2), Vector3(cx, base + rise, cz), _mat("ridge", Color("#b4431f")))
+	var bubung = _mat("ridge", Color("#a83c20"))
+	_cyl(0.11, 0.11, w + 0.08, Vector3(cx, base + rise + 0.03, cz), bubung, 8, Vector3(0, 0, PI / 2))
+	for i in int(w / 0.42):
+		_cyl(0.14, 0.14, 0.09, Vector3(cx - w / 2 + 0.2 + i * 0.42, base + rise + 0.03, cz), bubung, 8, Vector3(0, 0, PI / 2))
+	var lis = _mat("lis", Color("#7a4a28"), "wood", 1.4)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(w + 0.04, 0.1, 0.1), Vector3(cx, base - 0.02, cz + side * d / 2.0), lis)
+		for ujung in [-1.0, 1.0]:
+			var panjang = Vector2(d / 2.0, rise).length()
+			_box(Vector3(0.09, 0.13, panjang), Vector3(cx + ujung * w / 2.0, base + rise / 2.0, cz + side * d / 4.0), lis, Vector3(side * atan2(rise, d / 2.0), 0, 0))
 
 func _house(cx: float, front: float, n: int) -> void:
-	var colors = ["#f6dfae", "#f3ead2", "#cfe6d0", "#f4c9a0", "#d8e2f0"]
+	var colors = ["#fbf0d4", "#f7f3e8", "#f4e2c0", "#fdf6e6", "#e9eee2"]
 	var key: String = colors[n % colors.size()]
 	var wall = _mat("wall" + key, Color(key), "plaster", 0.4)
-	var brick = _mat("brick", Color.WHITE, "brick", 0.6)
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
-	var roof: StandardMaterial3D
-	if n % 4 == 3:
-		roof = _mat("zinc", Color("#66757f"), "zinc", 0.8)
-		roof.uv1_triplanar = false
-		roof.cull_mode = BaseMaterial3D.CULL_DISABLED
-	else:
-		roof = _mat("roof", Color.WHITE, "roof", 1.0)
-		roof.uv1_triplanar = false
-		roof.uv1_world_triplanar = false
-		roof.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var h = 2.4 + (n % 3) * 0.3
+	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
+	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
+	var roof = _mat("roof" + str(n % 2), Color.WHITE if n % 2 == 0 else Color("#e9d0c4"), "roof", 1.0)
+	roof.uv1_triplanar = false
+	roof.uv1_world_triplanar = false
+	roof.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var h = 2.3 + (n % 3) * 0.22
 	var cz = front - 1.6
-	_box(Vector3(2.8, h, 3.0), Vector3(cx, h / 2, cz), brick if n % 5 == 1 else wall)
-	_box(Vector3(2.9, 0.3, 3.1), Vector3(cx, 0.15, cz), _mat("base", Color("#8a8278")))
-	_roof(cx, cz, 3.3, 4.1, h, 1.15, roof, wall)
-	var f = front - 0.08
-	_box(Vector3(0.85, 1.85, 0.08), Vector3(cx - 0.55, 0.92, f), wood)
-	_box(Vector3(1.0, 0.85, 0.08), Vector3(cx + 0.65, 1.35, f), _mat("frame", Color("#1f5f8b")))
-	_box(Vector3(0.82, 0.68, 0.1), Vector3(cx + 0.65, 1.35, f), _mat("glass", Color("#35586b")))
-	for i in 3:
-		_box(Vector3(0.05, 0.68, 0.12), Vector3(cx + 0.4 + i * 0.25, 1.35, f), _mat("frame", Color.WHITE))
-	# teras dan kanopi
-	_box(Vector3(2.8, 0.12, 0.9), Vector3(cx, 0.06, front + 0.3), _mat("tile", Color("#e8dcc4"), "paving", 0.8))
-	_box(Vector3(2.9, 0.06, 1.0), Vector3(cx, 2.18, front + 0.32), _mat("awning", Color("#c9d0d3"), "zinc", 1.2), Vector3(0.24, 0, 0))
-	for s in [-1.3, 1.3]:
-		_box(Vector3(0.1, 2.1, 0.1), Vector3(cx + s, 1.05, front + 0.72), _mat("post", Color("#f1e7d0")))
-	# pagar
-	var fz = front + 0.78
-	for i in 8:
-		var x = cx - 1.35 + i * 0.16
-		_box(Vector3(0.06, 0.55, 0.05), Vector3(x, 0.32, fz), wood)
-		_box(Vector3(0.06, 0.55, 0.05), Vector3(x + 1.58, 0.32, fz), wood)
-	for s in [-1.45, 0.0, 1.45]:
-		_box(Vector3(0.16, 0.75, 0.16), Vector3(cx + s, 0.37, fz), _mat("post", Color.WHITE))
+	_box(Vector3(2.8, h, 3.0), Vector3(cx, h / 2, cz), wall)
+	_box(Vector3(2.9, 0.44, 3.1), Vector3(cx, 0.22, cz), _mat("brick", Color.WHITE, "brick", 0.6) if n % 3 == 1 else batu)
+	for dx in [-1.4, 1.4]:
+		for dz in [-1.5, 1.5]:
+			_box(Vector3(0.14, h, 0.14), Vector3(cx + dx, h / 2, cz + dz), tua)
+	_roof(cx, cz, 3.5, 4.2, h, 1.25, roof, wall)
+	# bingkai segitiga atap samping
+	for dx in [-1.53, 1.53]:
+		_box(Vector3(0.07, 0.1, 3.1), Vector3(cx + dx, h + 0.04, cz), tua)
+		_box(Vector3(0.07, 0.95, 0.1), Vector3(cx + dx, h + 0.52, cz), tua)
+		_box(Vector3(0.09, 0.42, 0.5), Vector3(cx + dx, h + 0.42, cz + 0.55), _mat("glass", Color("#3f6f8f")))
+	var f = front - 0.06
+	_box(Vector3(1.0, 1.95, 0.08), Vector3(cx - 0.55, 0.98, f - 0.02), tua)
+	_box(Vector3(0.82, 1.8, 0.1), Vector3(cx - 0.55, 0.9, f), wood)
+	for y in [0.5, 1.3]:
+		_box(Vector3(0.56, 0.5, 0.03), Vector3(cx - 0.55, y, f + 0.06), tua)
+	_box(Vector3(0.07, 0.07, 0.05), Vector3(cx - 0.25, 0.95, f + 0.08), _mat("emas", Color("#e6b84a")))
+	# jendela berdaun kayu
+	_box(Vector3(0.94, 0.94, 0.08), Vector3(cx + 0.62, 1.35, f - 0.01), tua)
+	_box(Vector3(0.76, 0.76, 0.1), Vector3(cx + 0.62, 1.35, f), _mat("glass", Color("#3f6f8f")))
+	_box(Vector3(0.05, 0.76, 0.12), Vector3(cx + 0.62, 1.35, f), tua)
+	_box(Vector3(0.76, 0.05, 0.12), Vector3(cx + 0.62, 1.35, f), tua)
+	for dx in [-0.6, 0.6]:
+		_box(Vector3(0.22, 0.92, 0.06), Vector3(cx + 0.62 + dx, 1.35, f + 0.04), _mat("daunjendela", Color("#a8642f"), "wood", 1.6))
+	# teras beratap, tiang, dan bangku
+	_box(Vector3(2.9, 0.14, 0.85), Vector3(cx, 0.07, front + 0.22), _mat("tile", Color("#ece4d2"), "paving", 0.8))
+	var teras: StandardMaterial3D
+	if n % 3 == 0:
+		teras = _mat("awning", Color.WHITE, "zinc", 1.1)
+	else:
+		teras = _mat("rooftri", Color.WHITE, "roof", 0.9)
+	_box(Vector3(3.15, 0.09, 1.1), Vector3(cx, 2.08, front + 0.3), teras, Vector3(0.3, 0, 0))
+	for s in [-1.36, 1.36]:
+		_box(Vector3(0.11, 1.95, 0.11), Vector3(cx + s, 0.98, front + 0.6), tua)
+	_box(Vector3(0.9, 0.07, 0.28), Vector3(cx + 0.65, 0.48, front + 0.14), wood)
+	_box(Vector3(0.9, 0.26, 0.05), Vector3(cx + 0.65, 0.72, front + 0.02), wood)
+	for s in [0.27, 1.03]:
+		_box(Vector3(0.07, 0.34, 0.24), Vector3(cx + s, 0.3, front + 0.14), tua)
+	# pagar tembok putih dengan bilah kayu
+	var fz = front + 0.68
+	var putih = _mat("post", Color("#eee9dc"))
+	for s in [-1.62, 0.08, 1.62]:
+		_box(Vector3(0.19, 0.72, 0.19), Vector3(cx + s, 0.36, fz), putih)
+		_box(Vector3(0.26, 0.08, 0.26), Vector3(cx + s, 0.76, fz), _mat("topi", Color("#cfc8b8")))
+	for x0 in [0.22]:
+		for y in [0.24, 0.52]:
+			_box(Vector3(1.3, 0.06, 0.04), Vector3(cx + x0 + 0.65, y, fz), wood)
+		for i in 7:
+			_box(Vector3(0.09, 0.56, 0.05), Vector3(cx + x0 + 0.08 + i * 0.19, 0.34, fz), wood)
+	for s in [-1.62, 1.62]:
+		for y in [0.24, 0.52]:
+			_box(Vector3(0.04, 0.06, 1.5), Vector3(cx + s, y, fz - 0.8), wood)
+		_box(Vector3(0.17, 0.66, 0.17), Vector3(cx + s, 0.33, fz - 1.6), putih)
+	_cyl(0.17, 0.12, 0.28, Vector3(cx + 0.15, 0.28, front + 0.28), _mat("pot", Color("#c4622f")), 8)
+	_leaves(Vector3(cx + 0.15, 0.56, front + 0.28), 0.22, "daun2", "#8cca46")
 	var bulb = _mat("bulb", Color("#ffdc8a"))
 	bulb.emission_enabled = true
 	bulb.emission = Color("#ffb648")
-	_box(Vector3(0.13, 0.13, 0.13), Vector3(cx - 1.1, 1.95, front + 0.05), bulb)
+	_box(Vector3(0.13, 0.13, 0.13), Vector3(cx - 1.15, 1.75, front + 0.05), bulb)
 	walls.append(Rect2(cx - 1.55, cz - 1.55, 3.1, 3.1))
 
 func _leaves(p: Vector3, r: float, key: String, color: String) -> void:
 	var s = SphereMesh.new()
 	s.radius = r
 	s.height = r * 1.5
-	s.radial_segments = 7
-	s.rings = 4
-	_add(s, _mat(key, Color(color), "grass", 1.4), Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)), p))
+	s.radial_segments = 9
+	s.rings = 5
+	_add(s, _mat(key, Color(color), "daun", 1.1), Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)), p))
 
 func _bush(x: float, z: float) -> void:
-	_leaves(Vector3(x, 0.2, z), rng.randf_range(0.3, 0.55), "leaf", "#d6ff9a")
+	_leaves(Vector3(x, 0.2, z), rng.randf_range(0.3, 0.55), "daun1", "#67b13c")
 	if rng.randf() < 0.3:
-		_leaves(Vector3(x + 0.25, 0.45, z), 0.13, "flower", "#ff6a6a")
+		_bunga(x + 0.35, z)
 
 func _palm(x: float, z: float) -> void:
 	_cyl(0.09, 0.15, 2.4, Vector3(x, 1.2, z), _mat("trunk", Color("#8a6a3c"), "wood", 1.0))
@@ -883,6 +1033,9 @@ func _blocked(p: Vector3) -> bool:
 	for r in walls:
 		if r.grow(0.25).has_point(Vector2(p.x, p.z)):
 			return true
+	for r in air:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
 	return p.x < -2 or p.x > 47 or p.z < -2 or p.z > 66
 
 # apakah pandangan dari kamera ke pemain terhalang bangunan
@@ -899,8 +1052,8 @@ func _covered(back: Vector3, jauh: float, tinggi: float) -> bool:
 
 func _camera(dt := 1.0) -> void:
 	var back = Vector3(sin(cam_yaw), 0, cos(cam_yaw))
-	var jauh = 12.5 * cam_zoom
-	var tinggi = 16.0 * pow(cam_zoom, 1.2)
+	var jauh = 19.0 * cam_zoom
+	var tinggi = 15.0 * pow(cam_zoom, 1.2)
 	if near_cam:
 		jauh = 5.2
 		tinggi = 3.4
@@ -960,8 +1113,11 @@ func _refresh() -> void:
 		ui.say(m)
 		_play("gong")
 	var S: Dictionary = G.S
-	ui.hud(G.rp(S.cash), "Hari %d  ·  %s  ·  %s" % [S.day, G.jam(S.time), G.weather().n], G.rank().n,
-		{"energi": S.energy, "nama": S.rep, "polisi": S.heat, "dosa": S.dosa})
+	var perlu: Array = G.needs()
+	var sudah = perlu.filter(func(x): return x[1]).size()
+	ui.hud({"uang": G.rp(S.cash), "waktu": "Hari %d · %s · %s" % [S.day, G.jam(S.time), G.weather().n], "level": S.rank + 1,
+		"maju": 100.0 if perlu.is_empty() else 100.0 * sudah / perlu.size(), "energi": S.energy, "nama": S.rep, "polisi": S.heat, "dosa": S.dosa,
+		"quest": not G.quests().is_empty(), "hadiah": S.get("gift", 0) != S.day})
 	var quest_at = {}
 	for q in G.quests():
 		quest_at[q.at] = true
@@ -1190,9 +1346,24 @@ func _menu_hp() -> void:
 	_play("klik")
 	ui.phone.beranda()
 
+# hadiah harian
+func _hadiah() -> void:
+	if not active: return
+	_play("klik")
+	if G.S.get("gift", 0) == G.S.day:
+		_note("Hadiah harian", "Hadiah hari ini sudah diambil. Datang lagi besok, Bos.")
+		return
+	var uang: float = maxf(25000, G.bulat(G.rank().max * 0.05))
+	G.S.gift = G.S.day
+	G.S.cash += uang
+	G.S.energy = minf(100, G.S.energy + 20)
+	_play("uang")
+	G.save()
+	_note("Hadiah harian", "Kiriman dari kampung: " + G.rp(uang) + " dan jamu buatan Ibu (+20 energi).")
+
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 5\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 6\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1204,6 +1375,10 @@ func _menu_utama() -> void:
 			cam_yaw = -0.76
 			cam_zoom = 1.0
 			_close()],
+		["Tombol kamera: " + ("tampil" if ui.tombol_kamera[0].visible else "sembunyi"), func():
+			for b in ui.tombol_kamera:
+				b.visible = not b.visible
+			_menu_utama()],
 		["FPS: " + ("tampil" if ui.fps.visible else "sembunyi"), func():
 			ui.fps.visible = not ui.fps.visible
 			_menu_utama()],
@@ -1212,6 +1387,7 @@ func _menu_utama() -> void:
 
 func _on_action() -> void:
 	if target.is_empty():
+		_menu_toko()
 		return
 	match target.kind:
 		"rumah_nasabah": _door(target.i)
@@ -1235,9 +1411,12 @@ func _find_target() -> void:
 		if d < best:
 			best = d
 			target = sp
-	ui.action.visible = not target.is_empty() and not ui.busy()
-	if ui.action.visible:
-		ui.action.text = target.label
+	ui.action.visible = not ui.busy()
+	if target.is_empty():
+		ui.set_aksi("bangun", "Bangun")
+		return
+	var ikon_: String = {"rumah_nasabah": "pintu", "warung": "toko", "rumah": "bangun", "masjid": "masjid", "pos": "pos", "lapak": "makan"}[target.kind]
+	ui.set_aksi(ikon_, "Warung" if target.kind == "warung" else target.label)
 
 # waktu berjalan: 1 detik nyata = 1,5 menit di permainan
 func _clock_tick(dt: float, moving: bool) -> void:
@@ -1270,13 +1449,14 @@ func _daylight() -> void:
 	var night = clampf((t - 1020.0) / 140.0, 0.0, 1.0)
 	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
 	var dusk = clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
-	sun.light_energy = lerpf(0.95, 0.25, night) * (1.0 - 0.45 * w.cloud)
+	sun.light_energy = lerpf(0.78, 0.22, night) * (1.0 - 0.45 * w.cloud)
 	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
-	env.ambient_light_color = Color("#cfe0f5").lerp(Color("#6472ad"), night)
+	env.ambient_light_color = Color("#e3e8ee").lerp(Color("#6472ad"), night)
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
 	var bulb = _mat("bulb")
 	bulb.emission_energy_multiplier = 0.1 + night * 2.2
 	# jendela rumah menyala kuning saat malam
+	mats.air_kali.uv1_offset = Vector3(clock * 0.045, clock * 0.02, 0)
 	var glass = _mat("glass")
 	glass.emission_enabled = true
 	glass.emission = Color("#ffc466")
@@ -1327,7 +1507,7 @@ func _process(dt: float) -> void:
 		elif n.position.x < -1:
 			w.dir = 1.0
 		n.rotation.y = PI / 2 if w.dir > 0 else -PI / 2
-		n.visible = n.position.distance_to(player.position) < 24.0 * maxf(1.0, cam_zoom * 1.4)
+		n.visible = n.position.distance_to(player.position) < 34.0 * maxf(1.0, cam_zoom * 1.4)
 		if n.visible:
 			_animate(n, true, clock * w.speed * TAU / 1.35 + w.phase)
 	jalanan.jalan(dt)
