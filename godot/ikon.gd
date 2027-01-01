@@ -59,6 +59,10 @@ func _draw() -> void:
 			line.call([Vector2(3, 12), Vector2(21, 12)])
 			for x in [8.0, 12.0, 16.0]:
 				line.call([Vector2(x, 9), Vector2(x + 1.5, 6.5), Vector2(x, 4)])
+		"kerja":
+			box.call(4, 8, 16, 12)
+			line.call([Vector2(9, 8), Vector2(9, 4), Vector2(15, 4), Vector2(15, 8)])
+			line.call([Vector2(4, 13), Vector2(20, 13)])
 		"kabar":
 			box.call(5, 4, 14, 16)
 			for y in [9.0, 12.5, 16.0]:

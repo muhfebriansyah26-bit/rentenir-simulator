@@ -152,7 +152,7 @@ func beranda() -> void:
 	kisi.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	isi.add_child(kisi)
 	var app = [["Obrolan", "chat", "#25a35a", obrolan], ["Bank", "bank", "#2767c9", bank], ["Anak Buah", "anak", "#7a4fc0", anak_buah],
-		["Pesan Antar", "makan", "#d9502f", makan], ["Kabar", "kabar", "#c58a17", kabar], ["Misi", "misi", "#b83363", func(): game._menu_misi()]]
+		["Pesan Antar", "makan", "#d9502f", makan], ["Kabar", "kabar", "#c58a17", kabar], ["Misi", "misi", "#b83363", func(): game._menu_misi()], ["Kerja", "kerja", "#1f8a80", lowongan]]
 	for a in app:
 		var kotak = VBoxContainer.new()
 		kisi.add_child(kotak)
@@ -166,6 +166,16 @@ func beranda() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.custom_minimum_size = Vector2(76, 0)
 		kotak.add_child(l)
+
+func lowongan() -> void:
+	_halaman("Kerja sampingan", beranda)
+	var G = game.G
+	_teks("Sekarang %s · energi %d. Upah mengikuti hasil." % [G.jam(G.S.time), int(G.S.energy)], 13, Color("#a9b0bd"))
+	for j in Logika.JOBS:
+		_teks(j.n, 16, Color.WHITE)
+		_teks("%s–%s · upah sampai %s · energi -%d\n%s" % [G.jam(j.dari), G.jam(j.sampai), G.rp(G.job_wage(j.id)), j.energi, j.d], 12, Color("#a9b0bd"))
+		var halang: String = G.job_block(j.id)
+		_tombol("Mulai kerja" if halang == "" else halang, func(): game._mulai_kerja(j.id), halang == "", Color("#2f9e44"))
 
 func obrolan() -> void:
 	_halaman("Obrolan", beranda)

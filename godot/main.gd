@@ -147,6 +147,19 @@ func _shot() -> void:
 	player.position = Vector3(19.5, 0, 55.2)
 	ui.phone.beranda()
 	await _snap(out.replace(".png", "_hp.png"), 20)
+	ui.phone.lowongan()
+	await _snap(out.replace(".png", "_lowongan.png"), 20)
+	for j in Logika.JOBS:
+		G.S.used = {}
+		G.S.energy = 100.0
+		G.S.time = j.dari + 5.0
+		_mulai_kerja(j.id)
+		await _snap(out.replace(".png", "_kerja_" + j.id + ".png"), 12)
+		if j.id == "cuci":
+			ui.kerja.benar = 11
+			ui.kerja.akhiri()
+			await _snap(out.replace(".png", "_hasil.png"), 12)
+		ui.kerja.visible = false
 	G.S.chat = {0: [[true, "Apa kabar? Sehat semua di rumah?"], [false, "Alhamdulillah sehat. Makasih sudah diperhatikan."]]}
 	ui.phone.ruang(0)
 	await _snap(out.replace(".png", "_chat.png"), 20)
@@ -217,6 +230,7 @@ func _selftest() -> void:
 	# semua jendela dibuka sekali
 	_check_gait()
 	jalanan.periksa()
+	_check_kerja()
 	for d in Jalanan.PEDAGANG:
 		_lapak(d[2])
 	G.fresh()
@@ -664,7 +678,7 @@ func _animals() -> void:
 		animals.append({"node": a, "home": a.position, "goal": a.position, "wait": rng.randf() * 3.0, "cat": cat})
 
 func _sounds() -> void:
-	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir", "motor", "klakson"]:
+	for n in ["gamelan", "kentongan", "ketuk", "uang", "gong", "tingbakso", "klik", "ayam", "hujan", "petir", "motor", "klakson", "tok", "ting"]:
 		var p = AudioStreamPlayer.new()
 		var st: AudioStreamWAV = load("res://snd/%s.wav" % n)
 		if n in ["gamelan", "hujan", "motor"]:
@@ -1247,6 +1261,7 @@ func _warung() -> void:
 		var item: Array = G.D.FOOD[n]
 		var price: float = item[1] * [1, 3, 8][G.S.tier]
 		opts.append(["%s — %s (+%d energi)" % [item[0], G.rp(price), item[2]], func(): _note("Warung Bu Marni", G.eat(item[0], price, item[2], 20))])
+	opts.append(["Kerja sampingan", func(): ui.phone.lowongan()])
 	opts.append(["Dengar petuah Bu Marni", func(): _note("Bu Marni", "\"Ingat, Nak: " + G.pick(Logika.PEPATAH) + "\"")])
 	opts.append(["Pergi", _close])
 	ui.dialog("Warung Bu Marni", "\"Monggo, mau ngopi dulu?\"", opts)
@@ -1377,9 +1392,54 @@ func _hadiah() -> void:
 	G.save()
 	_note("Hadiah harian", "Kiriman dari kampung: " + G.rp(uang) + " dan jamu buatan Ibu (+20 energi).")
 
+func _mulai_kerja(id: String) -> void:
+	if not G.job_start(id):
+		ui.say(G.job_block(id))
+		return
+	G.save()
+	_play("gong")
+	ui.kerja.mulai(id)
+
+# beri tahu saat sebuah lowongan baru buka
+func _cek_lowongan() -> void:
+	for j in Logika.JOBS:
+		var kunci: String = "lowong" + j.id
+		if G.S.time >= j.dari and G.S.time < j.sampai and not G.S.used.has(kunci) and not G.S.used.has("job" + j.id):
+			G.S.used[kunci] = 1
+			ui.say("Lowongan: %s (sampai %s). Buka HP, pilih Kerja." % [j.n, G.jam(j.sampai)])
+
+# periksa otomatis: upah harus sebanding dengan hasil
+func _check_kerja() -> void:
+	var baik = true
+	for j in Logika.JOBS:
+		var bayar = []
+		for bagian in [1.0, 0.5]:
+			G.fresh()
+			G.S.time = j.dari + 5.0
+			var awal: float = G.S.cash
+			_mulai_kerja(j.id)
+			ui.kerja.benar = int(ui.kerja.total * bagian)
+			var harap: float = roundf(G.job_wage(j.id) * ui.kerja.hasil() / 500.0) * 500.0
+			ui.kerja.akhiri()
+			bayar.append(G.S.cash - awal)
+			baik = baik and bayar[-1] == harap and G.job_block(j.id) != ""
+			ui.kerja.akhiri()
+		baik = baik and bayar[0] == G.job_wage(j.id) and bayar[1] < bayar[0]
+		# dibiarkan tanpa disentuh: permainan berwaktu harus selesai dengan 0%
+		G.fresh()
+		G.S.time = j.dari + 5.0
+		_mulai_kerja(j.id)
+		for i in 900:
+			ui.kerja._process(0.1)
+		if j.id in ["kembalian", "cuci"]:
+			baik = baik and ui.kerja.selesai and ui.kerja.hasil() == 0.0
+		ui.kerja.visible = false
+		print("kerja ", j.id, " penuh=", G.rp(bayar[0]), " separuh=", G.rp(bayar[1]))
+	print("KERJA ", "OK" if baik else "SALAH")
+
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 6\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 7\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1445,6 +1505,7 @@ func _clock_tick(dt: float, moving: bool) -> void:
 	if tick < 0.5:
 		return
 	tick = 0.0
+	_cek_lowongan()
 	for m in G.tick_tasks():
 		ui.say(m)
 		_play("uang")

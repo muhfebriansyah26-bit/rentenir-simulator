@@ -27,6 +27,7 @@ var body: Label
 var list: VBoxContainer
 var scroll: ScrollContainer
 var phone: Telepon
+var kerja: Kerja
 var peta: PetaMini
 var toast_time = 0.0
 var on_close: Callable
@@ -302,6 +303,8 @@ func build(on_action: Callable, game: Node) -> void:
 	_build_modal()
 	phone = Telepon.new(self, game)
 	add_child(phone)
+	kerja = Kerja.new(self, game)
+	add_child(kerja)
 
 func _joy_awal() -> Vector2:
 	return Vector2(222, get_viewport().get_visible_rect().size.y - 108)
@@ -404,9 +407,10 @@ func lepas() -> void:
 	tahan_zoom = 0.0
 
 func busy() -> bool:
-	return modal.visible or phone.visible
+	return modal.visible or phone.visible or kerja.visible
 
 func close() -> void:
+	kerja.visible = false
 	modal.visible = false
 	phone.visible = false
 

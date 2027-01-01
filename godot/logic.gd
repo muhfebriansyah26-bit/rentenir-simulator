@@ -10,6 +10,44 @@ const PEPATAH := ["Berat sama dipikul, ringan sama dijinjing.", "Sedikit demi se
 	"Gali lubang, tutup lubang.", "Siapa menanam, dia menuai.", "Utang emas boleh dibayar, utang budi dibawa mati.",
 	"Bagai lintah darat mengisap darah.", "Hemat pangkal kaya, rajin pangkal pandai."]
 
+# kerja sampingan: jam buka dalam menit, upah untuk hasil 100%
+const JOBS := [
+	{"id": "kembalian", "n": "Jaga warung Bu Marni", "d": "Hitung uang kembalian pembeli.", "dari": 360, "sampai": 600, "upah": 60000, "energi": 12, "menit": 60},
+	{"id": "karung", "n": "Kuli panggul di pasar", "d": "Angkat karung beras dengan pas.", "dari": 600, "sampai": 840, "upah": 85000, "energi": 25, "menit": 90},
+	{"id": "cuci", "n": "Cuci motor Bang Udin", "d": "Bersihkan semua noda lumpur.", "dari": 900, "sampai": 1080, "upah": 70000, "energi": 18, "menit": 60},
+	{"id": "ronda", "n": "Ronda malam", "d": "Ulangi urutan bunyi kentongan.", "dari": 1140, "sampai": 1320, "upah": 90000, "energi": 15, "menit": 60}]
+
+func job(id: String) -> Dictionary:
+	for j in JOBS:
+		if j.id == id: return j
+	return {}
+
+func job_wage(id: String) -> float: return job(id).upah * [1, 3, 8][S.tier]
+
+# kosong berarti boleh bekerja sekarang
+func job_block(id: String) -> String:
+	var j = job(id)
+	if S.used.has("job" + id): return "Sudah dikerjakan hari ini"
+	if S.time < j.dari: return "Belum buka"
+	if S.time >= j.sampai: return "Sudah tutup"
+	if S.energy < j.energi: return "Energi kurang"
+	return ""
+
+func job_start(id: String) -> bool:
+	if job_block(id) != "": return false
+	S.used["job" + id] = 1
+	S.energy = maxf(0, S.energy - job(id).energi)
+	return true
+
+func job_pay(id: String, score: float) -> String:
+	var nilai = clampf(score, 0.0, 1.0)
+	var uang = roundf(job_wage(id) * nilai / 500.0) * 500.0
+	S.cash += uang
+	S.time += job(id).menit
+	save()
+	if nilai >= 1.0: return "Sempurna! Upah penuh " + rp(uang) + "."
+	return "Upah " + rp(uang) + " dari " + rp(job_wage(id)) + ", sesuai hasil kerjamu."
+
 func _init() -> void:
 	D = JSON.parse_string(FileAccess.get_file_as_string("res://data.json"))
 
