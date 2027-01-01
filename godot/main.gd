@@ -286,7 +286,12 @@ func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#bfe8ff")
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
+	env.tonemap_white = 4.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.06
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
 	env.ambient_light_energy = 0.58
@@ -300,7 +305,7 @@ func _environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 62.0
-	sun.shadow_opacity = 0.7
+	sun.shadow_opacity = 0.82
 	add_child(sun)
 
 func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> StandardMaterial3D:
@@ -315,8 +320,17 @@ func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> Standar
 			m.uv1_world_triplanar = true
 			m.uv1_scale = Vector3.ONE * scale
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if ResourceLoader.exists("res://tex/%s_n.png" % tex):
+				m.normal_enabled = true
+				m.normal_texture = load("res://tex/%s_n.png" % tex)
+				m.normal_scale = 1.0
 		mats[key] = m
 	return mats[key]
+
+func _kilap(m: StandardMaterial3D, kasar: float) -> StandardMaterial3D:
+	m.roughness = kasar
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	return m
 
 # semua benda diam dengan material sama digabung menjadi satu mesh (hemat perintah gambar)
 func _add(mesh: Mesh, m: Material, at: Transform3D) -> void:
@@ -367,12 +381,12 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass = _mat("grass", Color("#e4e8d8"), "grass", 0.22)
-	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.25)
+	var grass = _mat("grass", Color("#eef2e2"), "grass", 0.24)
+	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.3)
 	var walk = _mat("paving", Color.WHITE, "paving", 0.55)
 	var sand = _mat("dirt", Color.WHITE, "dirt", 0.22)
 	var white = _mat("white", Color("#f6efd6"))
-	var curb = _mat("curb", Color("#ded6c0"), "batu", 0.9)
+	var curb = _mat("curb", Color("#b9b3a4"), "plaster", 0.9)
 	_plane(-40, -40, 85, 103, 0.0, grass)
 	_plane(21, -40, 24, 103, 0.018, road)
 	for row in ROWS:
@@ -409,7 +423,7 @@ func _ground() -> void:
 func _kali() -> void:
 	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
 	var beton = _mat("beton", Color("#e6e0cf"), "plaster", 0.5)
-	var permukaan = _mat("air_kali", Color("#cfe0e4"), "air", 0.28)
+	var permukaan = _kilap(_mat("air_kali", Color("#c8d8d4"), "air", 0.28), 0.12)
 	for x in [[-24.0, 10.2], [11.8, 20.85], [24.15, 70.0]]:
 		_plane(x[0], 58.8, x[1], 62.4, 0.03, permukaan)
 		for z in [58.65, 62.55]:
@@ -440,12 +454,19 @@ func _bunga(x: float, z: float) -> void:
 		s.rings = 3
 		_add(s, _mat(warna[0], Color(warna[1])), Transform3D(Basis(), Vector3(x + rng.randf_range(-0.25, 0.25), rng.randf_range(0.22, 0.36), z + rng.randf_range(-0.2, 0.2))))
 
-# pohon rimbun dari gumpalan daun tiga warna
+# pohon peneduh (mirip pohon mangga): batang berkulit, dahan, dan tajuk kartu daun
 func _pohon(x: float, z: float, s := 1.0) -> void:
-	_cyl(0.1 * s, 0.18 * s, 1.5 * s, Vector3(x, 0.75 * s, z), _mat("trunk", Color("#9a7044"), "wood", 1.0))
-	for d in [[0.0, 2.05, 0.0, 0.85, 1], [-0.65, 1.75, 0.15, 0.6, 0], [0.65, 1.8, -0.1, 0.62, 0], [0.1, 1.7, 0.6, 0.55, 0],
-			[-0.2, 2.5, -0.3, 0.6, 2], [0.4, 2.45, 0.3, 0.55, 2], [-0.35, 2.2, 0.5, 0.45, 2]]:
-		_leaves(Vector3(x + d[0] * s, d[1] * s, z + d[2] * s), d[3] * s, "daun%d" % d[4], ["#4f9a34", "#67b13c", "#8cca46"][d[4]])
+	var kulit = _mat("kulit", Color("#c9b9a4"), "bark", 0.9)
+	_cyl(0.11 * s, 0.2 * s, 1.9 * s, Vector3(x, 0.95 * s, z), kulit, 8)
+	for i in 3:
+		var a = TAU * i / 3.0 + x
+		var miring = Vector3(sin(a) * 0.65, 0, -cos(a) * 0.65)
+		_cyl(0.04 * s, 0.09 * s, 1.1 * s, Vector3(x + cos(a) * 0.3 * s, 2.0 * s, z + sin(a) * 0.3 * s), kulit, 5, miring)
+	var jenis = int(absf(x * 7.0 + z * 3.0)) % 3
+	var m = _daun("rimbun%d" % jenis, "rimbun", [Color(1.15, 1.2, 1.0), Color(0.92, 1.02, 0.85), Color(1.35, 1.28, 0.9)][jenis])
+	_rumpun(Vector3(x, 2.65 * s, z), 0.95 * s, 22, 1.25 * s, m)
+	_rumpun(Vector3(x - 0.55 * s, 2.25 * s, z + 0.2 * s), 0.5 * s, 9, 1.0 * s, m)
+	_rumpun(Vector3(x + 0.6 * s, 2.35 * s, z - 0.15 * s), 0.5 * s, 9, 1.0 * s, m)
 
 func _menara_air(x: float, z: float) -> void:
 	var kayu = _mat("wood", Color("#b87a45"), "wood", 0.8)
@@ -488,22 +509,14 @@ func _text(text: String, pos: Vector3, size := 64, color := Color.WHITE, yaw := 
 	add_child(l)
 
 func _banana(x: float, z: float) -> void:
-	_cyl(0.07, 0.11, 1.3, Vector3(x, 0.65, z), _mat("btrunk", Color("#7d9440")))
-	var m = _mat("bleaf", Color("#69b02c"))
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in 6:
-		var a = TAU * i / 6.0 + rng.randf()
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var out = Vector3(cos(a), 0, sin(a))
-		var side = out.cross(Vector3.UP) * 0.3
-		var mid = out * 0.55 + Vector3.UP * 0.75
-		var tip = out * 1.25 + Vector3.UP * 0.35
-		for v in [Vector3.ZERO, mid + side, mid - side, mid - side, mid + side, tip]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2.ZERO)
-			st.add_vertex(v)
-		_add(st.commit(), m, Transform3D(Basis(), Vector3(x, 1.2, z)))
+	var m = _daun("pisang", "pisang", Color(1.1, 1.12, 1.0))
+	for b in 2:
+		var bx = x + b * 0.34
+		var t = 1.35 - b * 0.4
+		_cyl(0.05, 0.1, t, Vector3(bx, t / 2, z - b * 0.15), _mat("btrunk", Color("#8c9a52"), "bark", 1.4), 7)
+		for i in 6 - b:
+			var a = TAU * i / (6.0 - b) + rng.randf()
+			_lengkung(Vector3(bx, t - 0.08, z - b * 0.15), Vector3(cos(a), 0, sin(a)), rng.randf_range(0.95, 1.25) - b * 0.25, 0.62 - b * 0.14, rng.randf_range(1.2, 1.7), 1.0, m)
 
 func _pole(x: float, z: float) -> void:
 	var m = _mat("pole", Color("#8b8680"))
@@ -555,7 +568,7 @@ func _village() -> void:
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
 	var dinding = _mat("wall#f7f3e8", Color("#f7f3e8"), "plaster", 0.4)
-	var genteng = _mat("roof0", Color("#eee2dc"), "roof", 1.0)
+	var genteng = _mat("roof0", Color.WHITE, "roof", 1.0)
 	_box(Vector3(3.2, 2.35, 1.6), Vector3(18.0, 1.18, 51.15), dinding)
 	_box(Vector3(3.3, 0.4, 1.7), Vector3(18.0, 0.2, 51.15), _mat("batu", Color.WHITE, "batu", 0.7))
 	_roof(18.0, 51.15, 3.9, 2.8, 2.35, 1.05, genteng, dinding)
@@ -668,7 +681,7 @@ func _village() -> void:
 			_leaves(Vector3(px, 0.4, row * U - 1.35), 0.2, "daun2", "#8cca46")
 	# sawah di tepi kampung
 	var water = _mat("sawahair", Color("#7fb0a4"))
-	var padi = _mat("padi", Color("#b9d84e"))
+	var padi = _daun("padi", "kelapa", Color(1.9, 1.75, 0.85))
 	for side in [[-16.0, -3.0], [48.0, 61.0]]:
 		for k in 6:
 			var z0 = -2.0 + k * 11.0
@@ -677,7 +690,21 @@ func _village() -> void:
 				for j in 9:
 					if absf(z0 + 0.7 + j * 1.1 - 60.6) < 2.4:
 						continue
-					_box(Vector3(0.14, 0.28, 0.14), Vector3(side[0] + 0.6 + i * 0.9, 0.14, z0 + 0.7 + j * 1.1), padi)
+					_padi(Vector3(side[0] + 0.6 + i * 0.9 + rng.randf_range(-0.12, 0.12), 0.0, z0 + 0.7 + j * 1.1), padi)
+
+func _padi(p: Vector3, m: Material) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var a = PI * k / 3.0 + p.x
+		var s = Vector3(cos(a), 0, sin(a)) * 0.2
+		var t = rng.randf_range(0.4, 0.55)
+		var q = [p - s + Vector3.UP * t, p + s + Vector3.UP * t, p + s, p - s]
+		var uv = [Vector2(0, 0.1), Vector2(1, 0.1), Vector2(1, 0.9), Vector2(0, 0.9)]
+		for i in [0, 1, 2, 0, 2, 3]:
+			_titik(st, q[i], Vector3.UP, uv[i])
+	st.index()
+	_add(st.commit(), m, Transform3D())
 
 # ayam dan kucing berkeliaran
 func _animals() -> void:
@@ -766,6 +793,7 @@ func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m
 			st.set_normal(n)
 			st.set_uv(Vector2(v.x * 0.55, (rise - v.y) * 1.1))
 			st.add_vertex(v)
+	st.generate_tangents()
 	var mesh = st.commit()
 	_add(mesh, m, Transform3D(Basis(), Vector3(cx, base, cz)))
 	for side in [-1.0, 1.0]:
@@ -777,8 +805,9 @@ func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m
 			tri.reverse()
 		for v in tri:
 			g.set_normal(Vector3(side, 0, 0))
-			g.set_uv(Vector2.ZERO)
+			g.set_uv(Vector2(v.z, -v.y) * 0.4)
 			g.add_vertex(v)
+		g.generate_tangents()
 		_add(g.commit(), wall, Transform3D(Basis(), Vector3(cx, base, cz)))
 	# bubungan
 	var bubung = _mat("ridge", Color("#a83c20"))
@@ -793,13 +822,13 @@ func _roof(cx: float, cz: float, w: float, d: float, base: float, rise: float, m
 			_box(Vector3(0.09, 0.13, panjang), Vector3(cx + ujung * w / 2.0, base + rise / 2.0, cz + side * d / 4.0), lis, Vector3(side * atan2(rise, d / 2.0), 0, 0))
 
 func _house(cx: float, front: float, n: int) -> void:
-	var colors = ["#fbf0d4", "#f7f3e8", "#f4e2c0", "#fdf6e6", "#e9eee2"]
+	var colors = ["#f3e7c6", "#f2efe6", "#bfe0cc", "#f2cfae", "#c4dcea", "#efe3a6", "#e9eee2"]
 	var key: String = colors[n % colors.size()]
 	var wall = _mat("wall" + key, Color(key), "plaster", 0.4)
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
 	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
-	var roof = _mat("roof" + str(n % 2), Color("#eee2dc") if n % 2 == 0 else Color("#dcc2b8"), "roof", 1.0)
+	var roof = _mat("roof" + str(n % 2), Color("#ffffff") if n % 2 == 0 else Color("#cdb7ae"), "roof", 1.0)
 	roof.uv1_triplanar = false
 	roof.uv1_world_triplanar = false
 	roof.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -815,7 +844,7 @@ func _house(cx: float, front: float, n: int) -> void:
 	for dx in [-1.53, 1.53]:
 		_box(Vector3(0.07, 0.1, 3.1), Vector3(cx + dx, h + 0.04, cz), tua)
 		_box(Vector3(0.07, 0.95, 0.1), Vector3(cx + dx, h + 0.52, cz), tua)
-		_box(Vector3(0.09, 0.42, 0.5), Vector3(cx + dx, h + 0.42, cz + 0.55), _mat("glass", Color("#3f6f8f")))
+		_box(Vector3(0.09, 0.42, 0.5), Vector3(cx + dx, h + 0.42, cz + 0.55), _kilap(_mat("glass", Color("#2f4652")), 0.08))
 	var f = front - 0.06
 	_box(Vector3(1.0, 1.95, 0.08), Vector3(cx - 0.55, 0.98, f - 0.02), tua)
 	_box(Vector3(0.82, 1.8, 0.1), Vector3(cx - 0.55, 0.9, f), wood)
@@ -824,13 +853,13 @@ func _house(cx: float, front: float, n: int) -> void:
 	_box(Vector3(0.07, 0.07, 0.05), Vector3(cx - 0.25, 0.95, f + 0.08), _mat("emas", Color("#e6b84a")))
 	# jendela berdaun kayu
 	_box(Vector3(0.94, 0.94, 0.08), Vector3(cx + 0.62, 1.35, f - 0.01), tua)
-	_box(Vector3(0.76, 0.76, 0.1), Vector3(cx + 0.62, 1.35, f), _mat("glass", Color("#3f6f8f")))
+	_box(Vector3(0.76, 0.76, 0.1), Vector3(cx + 0.62, 1.35, f), _kilap(_mat("glass", Color("#2f4652")), 0.08))
 	_box(Vector3(0.05, 0.76, 0.12), Vector3(cx + 0.62, 1.35, f), tua)
 	_box(Vector3(0.76, 0.05, 0.12), Vector3(cx + 0.62, 1.35, f), tua)
 	for dx in [-0.6, 0.6]:
 		_box(Vector3(0.22, 0.92, 0.06), Vector3(cx + 0.62 + dx, 1.35, f + 0.04), _mat("daunjendela", Color("#a8642f"), "wood", 1.6))
 	# teras beratap, tiang, dan bangku
-	_box(Vector3(2.9, 0.14, 0.85), Vector3(cx, 0.07, front + 0.22), _mat("tile", Color("#ece4d2"), "paving", 0.8))
+	_box(Vector3(2.9, 0.14, 0.85), Vector3(cx, 0.07, front + 0.22), _mat("tile", Color.WHITE, "tile", 0.8))
 	var teras: StandardMaterial3D
 	if n % 3 == 0:
 		teras = _mat("awning", Color.WHITE, "zinc", 1.1)
@@ -845,7 +874,7 @@ func _house(cx: float, front: float, n: int) -> void:
 		_box(Vector3(0.07, 0.34, 0.24), Vector3(cx + s, 0.3, front + 0.14), tua)
 	# pagar tembok putih dengan bilah kayu
 	var fz = front + 0.68
-	var putih = _mat("post", Color("#eee9dc"))
+	var putih = _mat("post", Color("#eae4d4"), "plaster", 0.9)
 	for s in [-1.62, 0.08, 1.62]:
 		_box(Vector3(0.19, 0.72, 0.19), Vector3(cx + s, 0.36, fz), putih)
 		_box(Vector3(0.26, 0.08, 0.26), Vector3(cx + s, 0.76, fz), _mat("topi", Color("#cfc8b8")))
@@ -860,19 +889,124 @@ func _house(cx: float, front: float, n: int) -> void:
 		_box(Vector3(0.17, 0.66, 0.17), Vector3(cx + s, 0.33, fz - 1.6), putih)
 	_cyl(0.17, 0.12, 0.28, Vector3(cx + 0.15, 0.28, front + 0.28), _mat("pot", Color("#c4622f")), 8)
 	_leaves(Vector3(cx + 0.15, 0.56, front + 0.28), 0.22, "daun2", "#8cca46")
+	# meteran listrik, kabel, nomor rumah
+	_box(Vector3(0.2, 0.26, 0.08), Vector3(cx + 1.2, 1.55, f + 0.01), _mat("meter", Color("#d9d4c4")))
+	_box(Vector3(0.02, h - 1.6, 0.02), Vector3(cx + 1.2, 1.68 + (h - 1.6) / 2, f + 0.01), _mat("wire", Color("#1d1d1d")))
+	_box(Vector3(0.22, 0.13, 0.03), Vector3(cx - 0.55, 1.98, f + 0.06), _mat("nomor", Color("#1f5f9e")))
+	# gentong air dan sandal di teras
+	if n % 2 == 0:
+		_cyl(0.2, 0.24, 0.5, Vector3(cx - 1.25, 0.39, front + 0.34), _mat("gentong", Color("#8a4a30"), "plaster", 1.4), 10)
+		_cyl(0.22, 0.22, 0.05, Vector3(cx - 1.25, 0.66, front + 0.34), _mat("lis", Color("#7a4a28"), "wood", 1.4), 10)
+	for i in 2:
+		_box(Vector3(0.1, 0.03, 0.22), Vector3(cx - 0.72 + i * 0.16, 0.16, front + 0.42), _mat("sandal%d" % (n % 2), Color("#2f6fb5") if n % 2 == 0 else Color("#3aa05a")))
+	# antena TV di atas atap
+	if n % 3 != 2:
+		var besi = _mat("tiang", Color("#8d969c"))
+		var ax = cx + (0.9 if n % 2 == 0 else -0.9)
+		_cyl(0.015, 0.02, 1.0, Vector3(ax, h + 1.7, cz - 0.3), besi, 4)
+		for i in 3:
+			_box(Vector3(0.5 - i * 0.1, 0.02, 0.02), Vector3(ax, h + 1.85 + i * 0.16, cz - 0.3), besi)
 	var bulb = _mat("bulb", Color("#ffdc8a"))
 	bulb.emission_enabled = true
 	bulb.emission = Color("#ffb648")
 	_box(Vector3(0.13, 0.13, 0.13), Vector3(cx - 1.15, 1.75, front + 0.05), bulb)
 	walls.append(Rect2(cx - 1.55, cz - 1.55, 3.1, 3.1))
 
+const DAUN_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform sampler2D gambar : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 warna : source_color = vec3(1.0);
+void vertex() {
+	// daun bergoyang pelan ditiup angin
+	float t = TIME * 1.6 + VERTEX.x * 0.7 + VERTEX.z * 0.9;
+	VERTEX.xz += vec2(sin(t), cos(t * 0.8)) * 0.025 * clamp(VERTEX.y - 0.3, 0.0, 1.0);
+}
+void fragment() {
+	vec4 c = texture(gambar, UV);
+	ALBEDO = c.rgb * warna;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
+	ROUGHNESS = 1.0;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	BACKLIGHT = ALBEDO * 0.35;
+}
+"""
+var shader_daun: Shader
+
+func _daun(key: String, tex: String, warna := Color.WHITE) -> ShaderMaterial:
+	if not mats.has(key):
+		if shader_daun == null:
+			shader_daun = Shader.new()
+			shader_daun.code = DAUN_SHADER
+		var m = ShaderMaterial.new()
+		m.shader = shader_daun
+		m.set_shader_parameter("gambar", load("res://tex/%s.png" % tex))
+		m.set_shader_parameter("warna", warna)
+		mats[key] = m
+	return mats[key]
+
+func _titik(st: SurfaceTool, v: Vector3, n: Vector3, uv: Vector2) -> void:
+	st.set_normal(n)
+	st.set_uv(uv)
+	st.add_vertex(v)
+
+# gumpalan kartu daun: jauh lebih mirip daun asli daripada bola, dan lebih hemat segitiga
+func _rumpun(p: Vector3, r: float, n: int, ukuran: float, m: Material) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n:
+		var y = 1.0 - 2.0 * (i + 0.5) / n
+		var a = i * 2.39996 + rng.randf()
+		var arah = Vector3(cos(a) * sqrt(1.0 - y * y), y * 0.75, sin(a) * sqrt(1.0 - y * y))
+		var c = p + arah * r * rng.randf_range(0.55, 1.0)
+		var muka = (arah * 0.6 + Vector3(0, 0.75, 0.35) + Vector3(rng.randf() - 0.5, 0, rng.randf() - 0.5)).normalized()
+		var kanan = muka.cross(Vector3.UP).normalized()
+		if kanan.length() < 0.1:
+			kanan = Vector3.RIGHT
+		kanan = kanan.rotated(muka, rng.randf() * TAU)
+		var atas = kanan.cross(muka)
+		var h = ukuran * rng.randf_range(0.8, 1.15) * 0.5
+		var nn = (arah + Vector3.UP * 0.9).normalized()
+		var q = [c - kanan * h + atas * h, c + kanan * h + atas * h, c + kanan * h - atas * h, c - kanan * h - atas * h]
+		var uv = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			_titik(st, q[k], nn, uv[k])
+	st.index()
+	_add(st.commit(), m, Transform3D())
+
+# pelepah/daun panjang yang melengkung turun
+func _lengkung(asal: Vector3, arah: Vector3, panjang: float, lebar: float, naik: float, jatuh: float, m: Material) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sisi = arah.cross(Vector3.UP).normalized() * lebar * 0.5
+	var ruas = 6
+	var titik = []
+	for i in ruas + 1:
+		var t = float(i) / ruas
+		titik.append(asal + arah * panjang * t + Vector3.UP * (naik * t - jatuh * t * t))
+	for i in ruas:
+		var v0 = 1.0 - float(i) / ruas
+		var v1 = 1.0 - float(i + 1) / ruas
+		var nn = (titik[i + 1] - titik[i]).cross(sisi).normalized()
+		if nn.y < 0:
+			nn = -nn
+		# tepi daun sedikit terlipat ke atas
+		var lipat = Vector3.UP * lebar * 0.14
+		for s in [-1.0, 1.0]:
+			var u = 0.5 + s * 0.5
+			var a = titik[i]
+			var b = titik[i + 1]
+			var c = titik[i + 1] + sisi * s + lipat
+			var d = titik[i] + sisi * s + lipat
+			for e in [[a, Vector2(0.5, v0)], [b, Vector2(0.5, v1)], [c, Vector2(u, v1)], [a, Vector2(0.5, v0)], [c, Vector2(u, v1)], [d, Vector2(u, v0)]]:
+				_titik(st, e[0], nn, e[1])
+	st.index()
+	_add(st.commit(), m, Transform3D())
+
 func _leaves(p: Vector3, r: float, key: String, color: String) -> void:
-	var s = SphereMesh.new()
-	s.radius = r
-	s.height = r * 1.5
-	s.radial_segments = 9
-	s.rings = 5
-	_add(s, _mat(key, Color(color), "daun", 1.1), Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)), p))
+	var tua = key == "daun1" or key == "daun0"
+	_rumpun(p, r * 0.75, 9, r * 1.55, _daun("semak_tua" if tua else "semak", "semak", Color(0.82, 0.88, 0.8) if tua else Color(1.15, 1.18, 1.0)))
 
 func _bush(x: float, z: float) -> void:
 	_leaves(Vector3(x, 0.2, z), rng.randf_range(0.3, 0.55), "daun1", "#67b13c")
@@ -880,21 +1014,27 @@ func _bush(x: float, z: float) -> void:
 		_bunga(x + 0.35, z)
 
 func _palm(x: float, z: float) -> void:
-	_cyl(0.09, 0.15, 2.4, Vector3(x, 1.2, z), _mat("trunk", Color("#8a6a3c"), "wood", 1.0))
-	var m = _mat("palm", Color("#4f9e2f"))
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in 7:
-		var a = TAU * i / 7.0 + rng.randf() * 0.4
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var out = Vector3(cos(a), 0, sin(a))
-		var side = out.cross(Vector3.UP) * 0.34
-		var mid = out * 0.8 + Vector3.UP * 0.35
-		for v in [Vector3.ZERO, mid + side, out * 1.7 - Vector3.UP * 0.2, Vector3.ZERO, out * 1.7 - Vector3.UP * 0.2, mid - side]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2.ZERO)
-			st.add_vertex(v)
-		_add(st.commit(), m, Transform3D(Basis(), Vector3(x, 2.4, z)))
+	var kulit = _mat("kelapa_batang", Color("#d6cbbd"), "bark", 1.6)
+	var tinggi = rng.randf_range(3.0, 3.8)
+	var condong = rng.randf_range(-0.35, 0.35)
+	var puncak = Vector3(x, 0, z)
+	for i in 6:
+		var t = (i + 0.5) / 6.0
+		puncak = Vector3(x + condong * t * t, tinggi * t, z)
+		_cyl(0.085 - i * 0.006, 0.12 - i * 0.008, tinggi / 6.0 + 0.02, puncak, kulit, 7, Vector3(0, 0, -condong * t * 0.5))
+	puncak = Vector3(x + condong, tinggi, z)
+	var m = _daun("kelapa", "kelapa", Color(1.15, 1.18, 1.0))
+	for i in 10:
+		var a = TAU * i / 10.0 + rng.randf() * 0.5
+		_lengkung(puncak, Vector3(cos(a), 0, sin(a)), rng.randf_range(1.5, 2.0), 0.75, rng.randf_range(0.6, 1.5), 1.5, m)
+	var buah = _mat("degan", Color("#8a9a2e"))
+	for i in 3:
+		var k = SphereMesh.new()
+		k.radius = 0.13
+		k.height = 0.3
+		k.radial_segments = 7
+		k.rings = 4
+		_add(k, buah, Transform3D(Basis(), puncak + Vector3(cos(i * 2.1) * 0.16, -0.16, sin(i * 2.1) * 0.16)))
 
 func _stall(x: float, z: float, n: int) -> void:
 	var paint = _mat("cart", Color("#e8641e"))
@@ -1668,7 +1808,7 @@ func _check_lokasi() -> void:
 
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 9\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 10\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1761,9 +1901,9 @@ func _daylight() -> void:
 	var night = clampf((t - 1020.0) / 140.0, 0.0, 1.0)
 	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
 	var dusk = clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
-	sun.light_energy = lerpf(0.7, 0.22, night) * (1.0 - 0.45 * w.cloud)
-	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
-	env.ambient_light_color = Color("#e3e8ee").lerp(Color("#6472ad"), night)
+	sun.light_energy = lerpf(1.25, 0.3, night) * (1.0 - 0.45 * w.cloud)
+	sun.light_color = Color("#ffe4bc").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
+	env.ambient_light_color = Color("#b9c8e0").lerp(Color("#6472ad"), night)
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
 	var bulb = _mat("bulb")
 	bulb.emission_energy_multiplier = 0.1 + night * 2.2

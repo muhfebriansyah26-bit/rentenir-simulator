@@ -62,7 +62,7 @@ jobs:
           ! grep -q "SCRIPT ERROR" hasil/uji.txt hasil/gambar.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Rentenir-Godot-uji9
+          name: Rentenir-Godot-uji10
           path: Rentenir-Godot.apk
           compression-level: 0
           retention-days: 90

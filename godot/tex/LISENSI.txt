@@ -1,0 +1,4 @@
+Sumber tekstur
+- plaster, brick, asphalt, seng berkarat, butiran beton: ambientCG (CC0 1.0), lewat github.com/itz019/tls-textures
+- rumput, tanah, kulit batang, ranting daun: @dgreenheck/ez-tree (MIT, (c) 2024 Daniel Greenheck); kulit batang dari Poly Haven (CC0)
+- genteng, conblock, ubin, batu kali, kayu, air, daun pisang, pelepah kelapa: dibuat sendiri (godot-alat/nyata.py)
