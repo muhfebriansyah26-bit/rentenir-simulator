@@ -112,30 +112,15 @@ func _shot() -> void:
 	var out = OS.get_environment("RS_SHOT")
 	_refresh()
 	await _snap(out, 90)
-	# ukur lama satu bingkai tiap fitur grafis (di server uji, tanpa GPU)
-	var daun = get_children().filter(func(c): return c is MeshInstance3D and c.material_override is ShaderMaterial)
-	var normal = mats.values().filter(func(m): return m is StandardMaterial3D and m.normal_texture != null)
-	var vp = get_viewport()
-	var uji = {
-		"penuh": func(): pass,
-		"tanpa_bayangan": func(): sun.shadow_enabled = false,
-		"tanpa_timbul": func(): normal.map(func(m): m.normal_enabled = false),
-		"tanpa_msaa": func(): vp.msaa_3d = Viewport.MSAA_DISABLED,
-		"tanpa_warna": func(): env.adjustment_enabled = false,
-		"tanpa_daun": func(): daun.map(func(c): c.visible = false),
-		"ringan": func(): _mutu(true),
-	}
-	for nama in uji:
-		uji[nama].call()
+	# bandingkan lama satu bingkai antara grafik tinggi dan ringan (di server uji, tanpa GPU)
+	for mode in [false, true]:
+		_mutu(mode)
 		for i in 4:
 			await get_tree().process_frame
 		var mulai = Time.get_ticks_msec()
 		for i in 12:
 			await get_tree().process_frame
-		print("BINGKAI ", nama, "=", (Time.get_ticks_msec() - mulai) / 12.0, " ms")
-		if nama != "ringan":
-			_mutu(false)
-			daun.map(func(c): c.visible = true)
+		print("BINGKAI ", "ringan" if mode else "tinggi", "=", (Time.get_ticks_msec() - mulai) / 12.0, " ms")
 	await _snap(out.replace(".png", "_ringan.png"), 2)
 	_mutu(false)
 	player.position = Vector3(19.5, 0, 55.2)
@@ -349,7 +334,7 @@ func _mat(key: String, color := Color.WHITE, tex := "", scale := 1.0) -> Standar
 			m.uv1_world_triplanar = true
 			m.uv1_scale = Vector3.ONE * scale
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			if ResourceLoader.exists("res://tex/%s_n.png" % tex):
+			if tex in ["roof", "brick", "batu", "zinc", "wood", "bark"]:
 				m.normal_enabled = true
 				m.normal_texture = load("res://tex/%s_n.png" % tex)
 				m.normal_scale = 1.0
@@ -1847,7 +1832,7 @@ func _mutu(hemat: bool) -> void:
 	env.adjustment_enabled = not hemat
 	sun.shadow_enabled = not hemat
 	get_viewport().scaling_3d_scale = 0.72 if hemat else 1.0
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if hemat else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED  # anti-alias terlalu berat untuk HP
 
 func _menu_utama() -> void:
 	if not active: return
