@@ -112,15 +112,30 @@ func _shot() -> void:
 	var out = OS.get_environment("RS_SHOT")
 	_refresh()
 	await _snap(out, 90)
-	# bandingkan lama satu bingkai antara grafik tinggi dan ringan (di server uji, tanpa GPU)
-	for mode in [false, true]:
-		_mutu(mode)
-		for i in 5:
+	# ukur lama satu bingkai tiap fitur grafis (di server uji, tanpa GPU)
+	var daun = get_children().filter(func(c): return c is MeshInstance3D and c.material_override is ShaderMaterial)
+	var normal = mats.values().filter(func(m): return m is StandardMaterial3D and m.normal_texture != null)
+	var vp = get_viewport()
+	var uji = {
+		"penuh": func(): pass,
+		"tanpa_bayangan": func(): sun.shadow_enabled = false,
+		"tanpa_timbul": func(): normal.map(func(m): m.normal_enabled = false),
+		"tanpa_msaa": func(): vp.msaa_3d = Viewport.MSAA_DISABLED,
+		"tanpa_warna": func(): env.adjustment_enabled = false,
+		"tanpa_daun": func(): daun.map(func(c): c.visible = false),
+		"ringan": func(): _mutu(true),
+	}
+	for nama in uji:
+		uji[nama].call()
+		for i in 4:
 			await get_tree().process_frame
 		var mulai = Time.get_ticks_msec()
-		for i in 20:
+		for i in 12:
 			await get_tree().process_frame
-		print("BINGKAI ", "ringan" if mode else "tinggi", "=", (Time.get_ticks_msec() - mulai) / 20.0, " ms")
+		print("BINGKAI ", nama, "=", (Time.get_ticks_msec() - mulai) / 12.0, " ms")
+		if nama != "ringan":
+			_mutu(false)
+			daun.map(func(c): c.visible = true)
 	await _snap(out.replace(".png", "_ringan.png"), 2)
 	_mutu(false)
 	player.position = Vector3(19.5, 0, 55.2)
