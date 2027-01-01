@@ -61,7 +61,24 @@ func _draw() -> void:
 		_petak(r.grow(0.3), Color("#c4c0ae"))
 	for r in jalan_:
 		_petak(r, Color("#47484a"))
+	# garis GPS ke tempat kerja yang dipilih
+	var tuju: String = game.tujuan_aktif()
+	if tuju != "":
+		var garis = PackedVector2Array()
+		for p in game.rute(game.player.position, game.LOKASI[tuju]):
+			garis.append(_titik(p.x, p.z))
+		for bagian in Geometry2D.intersect_polyline_with_polygon(garis, lingkaran):
+			if bagian.size() >= 2:
+				draw_polyline(bagian, Color("#d63bd0"), 4.5, true)
 	for sp in game.spots:
+		if sp.kind == "kerja":
+			var j: Dictionary = game.G.job(sp.job)
+			var buka: bool = game.G.S.time >= j.dari and game.G.S.time < j.sampai and not game.G.S.used.has("job" + sp.job)
+			if tuju == sp.job:
+				_tanda(_tepi(_titik(sp.pos.x, sp.pos.z)), Color("#ffc61e"), "K")
+			elif buka and _titik(sp.pos.x, sp.pos.z).distance_to(tengah) < R - 8:
+				_tanda(_titik(sp.pos.x, sp.pos.z), Color("#ffc61e"), "K")
+			continue
 		var k = {"warung": ["W", "#e8a33d"], "rumah": ["R", "#4fbf5f"], "masjid": ["M", "#e9e9e2"], "pos": ["P", "#7ea6d8"]}
 		if k.has(sp.kind):
 			_tanda(_tepi(_titik(sp.pos.x, sp.pos.z)), Color(k[sp.kind][1]), k[sp.kind][0])

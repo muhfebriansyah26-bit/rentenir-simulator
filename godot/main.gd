@@ -37,6 +37,9 @@ var cam_zoom = 1.0
 var cam_lift = 1.0
 var gait = 0.0
 var air: Array[Rect2] = []
+const LOKASI := {"kembalian": Vector3(15.3, 0, 54.3), "karung": Vector3(34.5, 0, 12.4), "cuci": Vector3(8.0, 0, 27.8), "ronda": Vector3(35.6, 0, 54.0)}
+var penanda = {}
+var panah: Node3D
 var jalanan: Jalanan
 
 func _ready() -> void:
@@ -57,6 +60,7 @@ func _ready() -> void:
 	_village()
 	jalanan = Jalanan.new(self)
 	jalanan.pasang_pedagang()
+	_lokasi_kerja()
 	for i in 260:
 		var p = Vector2(rng.randf_range(-9, 54), rng.randf_range(-7, 70))
 		if _on_grass(p):
@@ -136,6 +140,17 @@ func _shot() -> void:
 	await _snap(out.replace(".png", "_putar.png"), 40)
 	cam_yaw = -0.76
 	cam_zoom = 1.0
+	G.S.time = 660.0
+	G.S.used = {}
+	G.S.tujuan = "karung"
+	player.position = Vector3(16.0, 0, 10.5)
+	await _snap(out.replace(".png", "_tuju.png"), 20)
+	player.position = Vector3(34.0, 0, 11.6)
+	await _snap(out.replace(".png", "_pasar.png"), 20)
+	G.S.time = 930.0
+	player.position = Vector3(8.6, 0, 27.0)
+	await _snap(out.replace(".png", "_cucian.png"), 20)
+	G.S.tujuan = ""
 	player.position = Vector3(11.5, 0, 55.2)
 	cam_zoom = 0.75
 	for i in 3:
@@ -597,7 +612,7 @@ func _village() -> void:
 	for row in ROWS:
 		for i in 11:
 			var px: float = -5.0 + i * 5.7 + rng.randf_range(-1.2, 1.2)
-			if px > 18.5 and px < 27.0:
+			if px > 18.5 and px < 27.0 or row == 8 and px > 30.0 and px < 39.5 or row == 13 and px > 3.5 and px < 12.5:
 				continue
 			_pohon(px, row * U - 7.6 + rng.randf_range(-0.6, 0.6), rng.randf_range(0.85, 1.15))
 		_lampu_jalan(24.55, row * U - 0.35)
@@ -1416,6 +1431,8 @@ func _mulai_kerja(id: String) -> void:
 	if not G.job_start(id):
 		ui.say(G.job_block(id))
 		return
+	if G.S.get("tujuan", "") == id:
+		G.S.tujuan = ""
 	G.save()
 	_play("gong")
 	ui.kerja.mulai(id)
@@ -1426,7 +1443,7 @@ func _cek_lowongan() -> void:
 		var kunci: String = "lowong" + j.id
 		if G.S.time >= j.dari and G.S.time < j.sampai and not G.S.used.has(kunci) and not G.S.used.has("job" + j.id):
 			G.S.used[kunci] = 1
-			ui.say("Lowongan: %s (sampai %s). Buka HP, pilih Kerja." % [j.n, G.jam(j.sampai)])
+			ui.say("Lowongan: %s (sampai %s). Datang ke %s (petunjuk di HP)." % [j.n, G.jam(j.sampai), j.tempat])
 
 # periksa otomatis: upah harus sebanding dengan hasil
 func _check_kerja() -> void:
@@ -1458,6 +1475,7 @@ func _check_kerja() -> void:
 		print("kerja ", j.id, " penuh=", G.rp(bayar[0]), " separuh=", G.rp(bayar[1]))
 	print("KERJA ", "OK" if baik else "SALAH")
 	_check_adegan()
+	_check_lokasi()
 
 # jalankan semua gerakan, dan pastikan tangan sampai ke sasarannya
 func _check_adegan() -> void:
@@ -1489,9 +1507,168 @@ func _check_adegan() -> void:
 	ui.kerja.tutup_kerja()
 	print("ADEGAN %s jarak_tangan=%.2f" % ["OK" if jauh < 0.25 else "SALAH", jauh])
 
+# ---------- tempat kerja dan petunjuk jalan ----------
+func _lokasi_kerja() -> void:
+	var kayu = _mat("wood", Color("#b87a45"), "wood", 0.8)
+	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
+	var papan = _mat("papan", Color("#ffe27a"))
+	for d in [["PASAR KAMPUNG", 34.5, 14.5], ["CUCI MOTOR BANG UDIN", 8.0, 30.0]]:
+		for dx in [-1.5, 1.5]:
+			_box(Vector3(0.13, 2.1, 0.13), Vector3(d[1] + dx, 1.05, d[2]), tua)
+		_box(Vector3(3.2, 0.55, 0.1), Vector3(d[1], 1.95, d[2]), papan)
+		for muka in [-0.07, 0.07]:
+			_text(d[0], Vector3(d[1], 1.95, d[2] + muka), 40 if d[0].length() < 15 else 30, Color("#9a1f16"), 0.0 if muka > 0 else PI)
+	# pasar: tumpukan karung, peti sayur, dan pikap
+	var goni = _mat("goni", Color("#d8c08a"), "plaster", 2.0)
+	for i in 9:
+		var bola = SphereMesh.new()
+		bola.radius = 0.28
+		bola.height = 0.4
+		bola.radial_segments = 10
+		bola.rings = 5
+		_add(bola, goni, Transform3D(Basis(), Vector3(33.4 + (i % 3) * 0.52 + (i / 3) * 0.12, 0.2 + (i / 3) * 0.33, 13.9)))
+	for i in 3:
+		_box(Vector3(0.5, 0.3, 0.45), Vector3(35.2 + i * 0.55, 0.15, 14.0), kayu)
+		for k in 5:
+			_cyl(0.08, 0.08, 0.12, Vector3(35.05 + i * 0.55 + k * 0.08, 0.34, 14.0 + (k % 2) * 0.12), _mat("sayur%d" % i, Color(["#d9302a", "#4f9a34", "#e8a21e"][i])), 7)
+	walls.append(Rect2(33.0, 13.5, 3.9, 1.2))
+	# cucian motor: motor, ember, dan genangan
+	var motor: Node3D = jalanan._rangka(Color("#1f5fbf"))
+	motor.position = Vector3(7.5, 0, 29.2)
+	motor.rotation.y = PI / 2
+	_cyl(0.22, 0.18, 0.36, Vector3(9.1, 0.18, 29.1), _mat("ember", Color("#2f8be0")), 12)
+	_plane(6.2, 28.5, 9.6, 30.0, 0.018, _mat("genangan", Color("#8fb7c4")))
+	walls.append(Rect2(6.5, 28.8, 2.9, 0.9))
+	jalanan._orang(9, Vector3(36.9, 0, 13.4), PI)
+	jalanan._orang(0, Vector3(9.8, 0, 29.6), PI)
+	# penanda melayang di tiap tempat kerja
+	for j in Logika.JOBS:
+		var n = Node3D.new()
+		var kerucut = CylinderMesh.new()
+		kerucut.top_radius = 0.3
+		kerucut.bottom_radius = 0.0
+		kerucut.height = 0.5
+		kerucut.radial_segments = 8
+		var mi = MeshInstance3D.new()
+		mi.mesh = kerucut
+		mi.material_override = _terang("penanda", "#ffc61e")
+		n.add_child(mi)
+		var l = Label3D.new()
+		l.text = j.tempat
+		l.font_size = 52
+		l.outline_size = 18
+		l.pixel_size = 0.006
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.modulate = Color("#ffe27a")
+		l.position.y = 0.55
+		n.add_child(l)
+		add_child(n)
+		penanda[j.id] = n
+		spots.append({"pos": LOKASI[j.id], "kind": "kerja", "job": j.id, "label": "Mulai kerja"})
+	panah = Node3D.new()
+	var bahan = _terang("panah", "#ffc61e")
+	var ujung = CylinderMesh.new()
+	ujung.top_radius = 0.0
+	ujung.bottom_radius = 0.28
+	ujung.height = 0.45
+	ujung.radial_segments = 3
+	for d in [[ujung, Vector3(0, 0, 1.3)], [null, Vector3(0, 0, 0.92)]]:
+		var mi = MeshInstance3D.new()
+		if d[0] == null:
+			var batang = BoxMesh.new()
+			batang.size = Vector3(0.16, 0.05, 0.4)
+			mi.mesh = batang
+		else:
+			mi.mesh = d[0]
+			mi.rotation.x = PI / 2
+			mi.scale.z = 0.15
+		mi.position = d[1]
+		mi.material_override = bahan
+		panah.add_child(mi)
+	add_child(panah)
+
+func _terang(nama: String, warna: String) -> StandardMaterial3D:
+	var m: StandardMaterial3D = _mat(nama, Color(warna))
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+# jalur lewat gang dan jalan raya, seperti garis GPS
+func rute(dari: Vector3, ke: Vector3) -> PackedVector3Array:
+	var gang = func(z: float) -> float:
+		var pilih: float = ROWS[0] * U + 1.5
+		for row in ROWS:
+			if absf(z - (row * U + 1.5)) < absf(z - pilih):
+				pilih = row * U + 1.5
+		return pilih
+	var a: float = gang.call(dari.z)
+	var b: float = gang.call(ke.z)
+	var hasil = PackedVector3Array([dari, Vector3(dari.x, 0, a)])
+	if a != b:
+		hasil.append(Vector3(22.5, 0, a))
+		hasil.append(Vector3(22.5, 0, b))
+	hasil.append(Vector3(ke.x, 0, b))
+	hasil.append(ke)
+	return hasil
+
+func tujuan_aktif() -> String:
+	return G.S.get("tujuan", "") if not G.S.is_empty() else ""
+
+func _arahkan(id: String) -> void:
+	G.S.tujuan = id
+	G.save()
+	_close()
+	ui.say("Ikuti panah dan garis di peta menuju " + G.job(id).tempat + ".")
+
+func _petunjuk() -> void:
+	var tuju: String = tujuan_aktif()
+	for j in Logika.JOBS:
+		var n: Node3D = penanda[j.id]
+		var buka: bool = not G.S.is_empty() and G.S.time >= j.dari and G.S.time < j.sampai and not G.S.used.has("job" + j.id)
+		n.visible = active and (buka or tuju == j.id)
+		n.position = LOKASI[j.id] + Vector3(0, 2.6 + sin(clock * 3.0) * 0.15, 0)
+		n.rotation.y = clock * 1.6
+	panah.visible = false
+	if tuju == "" or not active or player.position.distance_to(LOKASI[tuju]) < 2.0:
+		return
+	var jalur = rute(player.position, LOKASI[tuju])
+	for i in range(1, jalur.size()):
+		var ke: Vector3 = jalur[i] - player.position
+		ke.y = 0
+		if ke.length() > 1.8 or i == jalur.size() - 1:
+			panah.visible = true
+			panah.position = Vector3(player.position.x, 0.12, player.position.z)
+			panah.rotation.y = atan2(ke.x, ke.z)
+			return
+
+# periksa otomatis: semua tempat kerja bisa didatangi dengan berjalan kaki
+func _check_lokasi() -> void:
+	var langkah = 0.4
+	var awal = Vector2i(roundi(16.0 / langkah), roundi(55.4 / langkah))
+	var sudah = {awal: true}
+	var antre: Array[Vector2i] = [awal]
+	while not antre.is_empty():
+		var c: Vector2i = antre.pop_back()
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var x: Vector2i = c + d
+			if not sudah.has(x) and not _blocked(Vector3(x.x * langkah, 0, x.y * langkah)):
+				sudah[x] = true
+				antre.append(x)
+	var baik = true
+	for j in Logika.JOBS:
+		var l: Vector3 = LOKASI[j.id]
+		var bisa: bool = sudah.has(Vector2i(roundi(l.x / langkah), roundi(l.z / langkah)))
+		player.position = l
+		G.fresh()
+		_find_target()
+		var pas: bool = not target.is_empty() and target.kind == "kerja" and target.job == j.id
+		baik = baik and bisa and pas
+		print("lokasi ", j.id, " terjangkau=", bisa, " tombol=", pas)
+	print("LOKASI ", "OK" if baik else "SALAH")
+
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 8\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 9\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
@@ -1524,6 +1701,7 @@ func _on_action() -> void:
 		"masjid": _masjid()
 		"pos": _pos()
 		"lapak": _lapak(target.menu)
+		"kerja": _mulai_kerja(target.job)
 	_refresh()
 
 func _find_target() -> void:
@@ -1542,6 +1720,11 @@ func _find_target() -> void:
 	ui.action.visible = not ui.busy()
 	if target.is_empty():
 		ui.set_aksi("bangun", "Bangun")
+		return
+	if target.kind == "kerja":
+		var halang: String = G.job_block(target.job)
+		var nama: String = {"kembalian": "Jaga warung", "karung": "Kuli panggul", "cuci": "Cuci motor", "ronda": "Ronda"}[target.job]
+		ui.set_aksi("kerja", ("Mulai kerja\n" + nama) if halang == "" else (nama + "\n" + halang))
 		return
 	var ikon_: String = {"rumah_nasabah": "pintu", "warung": "toko", "rumah": "bangun", "masjid": "masjid", "pos": "pos", "lapak": "makan"}[target.kind]
 	ui.set_aksi(ikon_, "Warung" if target.kind == "warung" else target.label)
@@ -1640,6 +1823,7 @@ func _process(dt: float) -> void:
 		if n.visible:
 			_animate(n, true, clock * w.speed * TAU / 1.35 + w.phase)
 	jalanan.jalan(dt)
+	_petunjuk()
 	for a in animals:
 		var node: Node3D = a.node
 		a.wait -= dt

@@ -170,12 +170,14 @@ func beranda() -> void:
 func lowongan() -> void:
 	_halaman("Kerja sampingan", beranda)
 	var G = game.G
-	_teks("Sekarang %s · energi %d. Upah mengikuti hasil." % [G.jam(G.S.time), int(G.S.energy)], 13, Color("#a9b0bd"))
+	_teks("Sekarang %s · energi %d. Datangi tempatnya untuk mulai." % [G.jam(G.S.time), int(G.S.energy)], 13, Color("#a9b0bd"))
 	for j in Logika.JOBS:
 		_teks(j.n, 16, Color.WHITE)
+		_teks("Tempat: " + j.tempat, 12, ui.EMAS)
 		_teks("%s–%s · upah sampai %s · energi -%d\n%s" % [G.jam(j.dari), G.jam(j.sampai), G.rp(G.job_wage(j.id)), j.energi, j.d], 12, Color("#a9b0bd"))
 		var halang: String = G.job_block(j.id)
-		_tombol("Mulai kerja" if halang == "" else halang, func(): game._mulai_kerja(j.id), halang == "", Color("#2f9e44"))
+		var selesai_: bool = G.S.used.has("job" + j.id)
+		_tombol("Sudah dikerjakan hari ini" if selesai_ else ("Tunjukkan jalan" + ("" if halang == "" else " (" + halang.to_lower() + ")")), func(): game._arahkan(j.id), not selesai_, Color("#2f9e44") if halang == "" else Color("#3a3f4f"))
 
 func obrolan() -> void:
 	_halaman("Obrolan", beranda)

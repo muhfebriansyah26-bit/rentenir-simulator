@@ -12,10 +12,10 @@ const PEPATAH := ["Berat sama dipikul, ringan sama dijinjing.", "Sedikit demi se
 
 # kerja sampingan: jam buka dalam menit, upah untuk hasil 100%
 const JOBS := [
-	{"id": "kembalian", "n": "Jaga warung Bu Marni", "d": "Hitung uang kembalian pembeli.", "dari": 360, "sampai": 600, "upah": 60000, "energi": 12, "menit": 60},
-	{"id": "karung", "n": "Kuli panggul di pasar", "d": "Angkat karung beras dengan pas.", "dari": 600, "sampai": 840, "upah": 85000, "energi": 25, "menit": 90},
-	{"id": "cuci", "n": "Cuci motor Bang Udin", "d": "Bersihkan semua noda lumpur.", "dari": 900, "sampai": 1080, "upah": 70000, "energi": 18, "menit": 60},
-	{"id": "ronda", "n": "Ronda malam", "d": "Ulangi urutan bunyi kentongan.", "dari": 1140, "sampai": 1320, "upah": 90000, "energi": 15, "menit": 60}]
+	{"id": "kembalian", "tempat": "Warung Bu Marni", "n": "Jaga warung Bu Marni", "d": "Hitung uang kembalian pembeli.", "dari": 360, "sampai": 600, "upah": 60000, "energi": 12, "menit": 60},
+	{"id": "karung", "tempat": "Pasar Kampung", "n": "Kuli panggul di pasar", "d": "Angkat karung beras dengan pas.", "dari": 600, "sampai": 840, "upah": 85000, "energi": 25, "menit": 90},
+	{"id": "cuci", "tempat": "Cucian Bang Udin", "n": "Cuci motor Bang Udin", "d": "Bersihkan semua noda lumpur.", "dari": 900, "sampai": 1080, "upah": 70000, "energi": 18, "menit": 60},
+	{"id": "ronda", "tempat": "Pos Ronda", "n": "Ronda malam", "d": "Ulangi urutan bunyi kentongan.", "dari": 1140, "sampai": 1320, "upah": 90000, "energi": 15, "menit": 60}]
 
 func job(id: String) -> Dictionary:
 	for j in JOBS:
