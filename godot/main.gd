@@ -106,6 +106,10 @@ func _shot() -> void:
 	await _snap(out, 90)
 	player.position = Vector3(19.5, 0, 55.2)
 	await _snap(out.replace(".png", "_warung.png"), 40)
+	player.position = Vector3(19.5, 0, 55.2)
+	ui.visible = false
+	await _snap(out.replace(".png", "_bersih.png"), 20)
+	ui.visible = true
 	var yaw = -0.76
 	var right = Vector3(cos(yaw), 0, -sin(yaw))
 	var back = Vector3(sin(yaw), 0, cos(yaw))
