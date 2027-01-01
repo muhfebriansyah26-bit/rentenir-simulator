@@ -410,7 +410,7 @@ func busy() -> bool:
 	return modal.visible or phone.visible or kerja.visible
 
 func close() -> void:
-	kerja.visible = false
+	kerja.tutup_kerja()
 	modal.visible = false
 	phone.visible = false
 

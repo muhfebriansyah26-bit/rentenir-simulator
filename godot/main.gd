@@ -154,12 +154,32 @@ func _shot() -> void:
 		G.S.energy = 100.0
 		G.S.time = j.dari + 5.0
 		_mulai_kerja(j.id)
-		await _snap(out.replace(".png", "_kerja_" + j.id + ".png"), 12)
+		var pg: Panggung = ui.kerja.panggung
+		match j.id:
+			"kembalian":
+				pg.reaksi(true)
+				pg.beku = 0.8
+			"karung":
+				pg.reaksi(true)
+				pg.beku = 1.0
+			"cuci":
+				pg.gosok(Vector3(-0.3, 0.62, 0.19))
+				pg.beku = 0.3
+			"ronda":
+				ui.kerja.putar = 99
+				pg.ketuk(0)
+				pg.beku = 0.18
+		await _snap(out.replace(".png", "_kerja_" + j.id + ".png"), 14)
+		if j.id == "karung":
+			pg.reaksi(true)
+			pg.beku = 0.5
+			await _snap(out.replace(".png", "_karung_jongkok.png"), 8)
+		pg.beku = -1.0
 		if j.id == "cuci":
 			ui.kerja.benar = 11
 			ui.kerja.akhiri()
 			await _snap(out.replace(".png", "_hasil.png"), 12)
-		ui.kerja.visible = false
+		ui.kerja.tutup_kerja()
 	G.S.chat = {0: [[true, "Apa kabar? Sehat semua di rumah?"], [false, "Alhamdulillah sehat. Makasih sudah diperhatikan."]]}
 	ui.phone.ruang(0)
 	await _snap(out.replace(".png", "_chat.png"), 20)
@@ -1431,15 +1451,47 @@ func _check_kerja() -> void:
 		_mulai_kerja(j.id)
 		for i in 900:
 			ui.kerja._process(0.1)
+			ui.kerja.panggung._process(0.1)
 		if j.id in ["kembalian", "cuci"]:
 			baik = baik and ui.kerja.selesai and ui.kerja.hasil() == 0.0
-		ui.kerja.visible = false
+		ui.kerja.tutup_kerja()
 		print("kerja ", j.id, " penuh=", G.rp(bayar[0]), " separuh=", G.rp(bayar[1]))
 	print("KERJA ", "OK" if baik else "SALAH")
+	_check_adegan()
+
+# jalankan semua gerakan, dan pastikan tangan sampai ke sasarannya
+func _check_adegan() -> void:
+	var pg: Panggung = ui.kerja.panggung
+	var jauh = 0.0
+	ui.kerja.visible = true
+	for j in Logika.JOBS:
+		pg.siapkan(j.id)
+		for kejadian in ["sukses", "gagal", "tamat"]:
+			if j.id == "ronda" and kejadian != "tamat":
+				pg.ketuk(0 if kejadian == "sukses" else 1)
+			elif j.id == "cuci" and kejadian != "tamat":
+				pg.gosok(Vector3(-0.5, 0.3, 0.19) if kejadian == "sukses" else Vector3(0.4, 0.9, 0.19))
+			elif kejadian == "tamat":
+				pg.tamat(1.0)
+			else:
+				pg.reaksi(kejadian == "sukses")
+			for i in 60:
+				pg._process(0.05)
+		if j.id == "karung":
+			pg.taruh_di_truk()
+		if j.id == "cuci":
+			pg.siapkan(j.id)
+			var p = Vector3(-0.3, 0.62, 0.19)
+			pg.gosok(p)
+			for i in 60:
+				pg._process(0.05)
+			jauh = pg.posisi_tangan(pg.pekerja, "R").distance_to(p)
+	ui.kerja.tutup_kerja()
+	print("ADEGAN %s jarak_tangan=%.2f" % ["OK" if jauh < 0.25 else "SALAH", jauh])
 
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 7\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 8\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
