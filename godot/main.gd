@@ -240,7 +240,7 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#cfe0f5")
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.58
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -318,7 +318,7 @@ func _on_grass(p: Vector2) -> bool:
 	return true
 
 func _ground() -> void:
-	var grass = _mat("grass", Color.WHITE, "grass", 0.22)
+	var grass = _mat("grass", Color("#e4e8d8"), "grass", 0.22)
 	var road = _mat("asphalt", Color.WHITE, "asphalt", 0.25)
 	var walk = _mat("paving", Color.WHITE, "paving", 0.55)
 	var sand = _mat("dirt", Color.WHITE, "dirt", 0.22)
@@ -360,7 +360,7 @@ func _ground() -> void:
 func _kali() -> void:
 	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
 	var beton = _mat("beton", Color("#e6e0cf"), "plaster", 0.5)
-	var permukaan = _mat("air_kali", Color.WHITE, "air", 0.28)
+	var permukaan = _mat("air_kali", Color("#cfe0e4"), "air", 0.28)
 	for x in [[-24.0, 10.2], [11.8, 20.85], [24.15, 70.0]]:
 		_plane(x[0], 58.8, x[1], 62.4, 0.03, permukaan)
 		for z in [58.65, 62.55]:
@@ -502,17 +502,33 @@ func _village() -> void:
 	# rumahmu
 	_house(45.0, 13 * U - 0.8, 0)
 	_text("Rumahku", Vector3(45.0, 1.95, 13 * U - 0.7), 40, Color("#ffe9b0"))
-	# warung Bu Marni
+	# warung Bu Marni: rumah kecil bergenteng dengan etalase kayu dan papan nama kuning
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
-	_box(Vector3(3.4, 2.3, 1.8), Vector3(18.0, 1.15, 51.4), _mat("warungw", Color("#2f8f7d"), "plaster", 0.4))
-	_box(Vector3(3.2, 0.12, 0.7), Vector3(18.0, 1.0, 52.6), wood)
-	_box(Vector3(3.7, 0.08, 1.3), Vector3(18.0, 2.25, 52.7), _mat("zinc", Color("#8e9ba3"), "zinc", 0.8), Vector3(0.22, 0, 0))
-	_box(Vector3(3.6, 0.55, 0.1), Vector3(18.0, 2.75, 52.35), _mat("gred", Color("#b3261e")))
-	_text("WARUNG BU MARNI", Vector3(18.0, 2.75, 52.42), 46, Color("#fff3b0"))
-	_box(Vector3(2.6, 0.9, 0.05), Vector3(18.0, 1.55, 52.31), _mat("wire", Color("#1d1d1d")))
-	for i in 9:
-		_box(Vector3(0.14, rng.randf_range(0.25, 0.45), 0.14), Vector3(16.8 + i * 0.3, 1.25, 52.65), _mat("jar%d" % (i % 3), Color(["#e8a21e", "#d9202a", "#3f9e46"][i % 3])))
-	_box(Vector3(1.4, 0.12, 0.45), Vector3(15.6, 0.45, 53.4), wood)
+	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
+	var dinding = _mat("wall#f7f3e8", Color("#f7f3e8"), "plaster", 0.4)
+	var genteng = _mat("roof0", Color("#eee2dc"), "roof", 1.0)
+	_box(Vector3(3.2, 2.35, 1.6), Vector3(18.0, 1.18, 51.15), dinding)
+	_box(Vector3(3.3, 0.4, 1.7), Vector3(18.0, 0.2, 51.15), _mat("batu", Color.WHITE, "batu", 0.7))
+	_roof(18.0, 51.15, 3.9, 2.8, 2.35, 1.05, genteng, dinding)
+	_box(Vector3(2.7, 1.25, 0.06), Vector3(18.0, 1.45, 51.97), _mat("gelap", Color("#3a2618")))
+	_box(Vector3(2.9, 0.85, 0.55), Vector3(18.0, 0.46, 52.25), wood)
+	_box(Vector3(3.05, 0.1, 0.72), Vector3(18.0, 0.93, 52.27), tua)
+	for y in [1.35, 1.75]:
+		_box(Vector3(2.6, 0.05, 0.2), Vector3(18.0, y, 52.06), wood)
+	for i in 27:
+		var warna = ["#e8a21e", "#d9302a", "#3f9e46", "#2f6fb5", "#f1e6c8"][i % 5]
+		var y: float = [1.08, 1.5, 1.9][i / 9]
+		_cyl(0.085, 0.085, 0.22, Vector3(16.86 + (i % 9) * 0.285, y, 52.4 if i < 9 else 52.08), _mat("jar" + warna, Color(warna)), 8)
+	for x in [16.35, 19.65]:
+		_box(Vector3(0.13, 2.25, 0.13), Vector3(x, 1.12, 52.85), tua)
+	_box(Vector3(3.6, 0.08, 1.15), Vector3(18.0, 2.24, 52.45), _mat("awning", Color.WHITE, "zinc", 1.1), Vector3(0.24, 0, 0))
+	_box(Vector3(2.5, 0.68, 0.1), Vector3(18.0, 2.5, 53.02), _mat("lis", Color.WHITE))
+	_box(Vector3(2.34, 0.54, 0.1), Vector3(18.0, 2.5, 53.05), _mat("papan", Color("#ffe27a")))
+	_text("WARUNG", Vector3(18.0, 2.57, 53.11), 58, Color("#c0261c"))
+	_text("BU MARNI", Vector3(18.0, 2.31, 53.11), 30, Color("#5a2e14"))
+	_box(Vector3(1.3, 0.1, 0.4), Vector3(15.7, 0.46, 53.2), wood)
+	for x in [15.2, 16.2]:
+		_box(Vector3(0.09, 0.42, 0.34), Vector3(x, 0.22, 53.2), tua)
 	walls.append(Rect2(16.2, 50.4, 3.6, 2.5))
 	# pos ronda dan kentongan
 	for x in [31.8, 34.0]:
@@ -734,7 +750,7 @@ func _house(cx: float, front: float, n: int) -> void:
 	var wood = _mat("wood", Color("#b87a45"), "wood", 0.8)
 	var tua = _mat("lis", Color("#7a4a28"), "wood", 1.4)
 	var batu = _mat("batu", Color.WHITE, "batu", 0.7)
-	var roof = _mat("roof" + str(n % 2), Color.WHITE if n % 2 == 0 else Color("#e9d0c4"), "roof", 1.0)
+	var roof = _mat("roof" + str(n % 2), Color("#eee2dc") if n % 2 == 0 else Color("#dcc2b8"), "roof", 1.0)
 	roof.uv1_triplanar = false
 	roof.uv1_world_triplanar = false
 	roof.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1449,7 +1465,7 @@ func _daylight() -> void:
 	var night = clampf((t - 1020.0) / 140.0, 0.0, 1.0)
 	var w: Dictionary = G.weather() if not G.S.is_empty() else {"cloud": 0.2, "rain": 0.0}
 	var dusk = clampf(1.0 - absf(t - 1060.0) / 90.0, 0.0, 1.0)
-	sun.light_energy = lerpf(0.78, 0.22, night) * (1.0 - 0.45 * w.cloud)
+	sun.light_energy = lerpf(0.7, 0.22, night) * (1.0 - 0.45 * w.cloud)
 	sun.light_color = Color("#ffe6bd").lerp(Color("#ff9448"), dusk).lerp(Color("#8fa8ff"), night)
 	env.ambient_light_color = Color("#e3e8ee").lerp(Color("#6472ad"), night)
 	env.background_color = Color("#bfe8ff").lerp(Color("#101a38"), night)
