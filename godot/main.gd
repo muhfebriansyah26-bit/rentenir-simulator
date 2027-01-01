@@ -953,6 +953,9 @@ func _titik(st: SurfaceTool, v: Vector3, n: Vector3, uv: Vector2) -> void:
 
 # gumpalan kartu daun: jauh lebih mirip daun asli daripada bola, dan lebih hemat segitiga
 func _rumpun(p: Vector3, r: float, n: int, ukuran: float, m: Material) -> void:
+	_add(_rumpun_mesh(p, r, n, ukuran), m, Transform3D())
+
+func _rumpun_mesh(p: Vector3, r: float, n: int, ukuran: float) -> ArrayMesh:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in n:
@@ -973,7 +976,7 @@ func _rumpun(p: Vector3, r: float, n: int, ukuran: float, m: Material) -> void:
 		for k in [0, 1, 2, 0, 2, 3]:
 			_titik(st, q[k], nn, uv[k])
 	st.index()
-	_add(st.commit(), m, Transform3D())
+	return st.commit()
 
 # pelepah/daun panjang yang melengkung turun
 func _lengkung(asal: Vector3, arah: Vector3, panjang: float, lebar: float, naik: float, jatuh: float, m: Material) -> void:

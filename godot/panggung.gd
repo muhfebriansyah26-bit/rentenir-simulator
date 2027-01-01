@@ -213,7 +213,7 @@ func siapkan(j: String) -> void:
 	var bata = _m("bata", "#ffffff", "brick", 0.9)
 	_balok(Vector3(12, 1.0, 0.2), Vector3(0, 0.5, -2.4), bata)
 	for i in 11:
-		_bola(0.55, Vector3(-5.5 + i * 1.1, 1.15 + (i % 3) * 0.18, -2.9), _m("daun%d" % (i % 2), ["#4f9a34", "#6fb642"][i % 2], "daun", 1.2))
+		_mesh(g._rumpun_mesh(Vector3.ZERO, 0.5, 14, 0.85), g._daun("pg_daun%d" % (i % 2), "semak", [Color(0.9, 0.95, 0.85), Color(1.2, 1.2, 1.0)][i % 2]), Vector3(-5.5 + i * 1.1, 1.15 + (i % 3) * 0.18, -2.9), null)
 	var arah_kamera = [Vector3(0, 1.6, 4.0), Vector3(0, 0.92, 0)]
 	match j:
 		"kembalian":
