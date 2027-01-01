@@ -41,7 +41,7 @@ jobs:
           RS_TEST=1 timeout 240 $G --headless --path godot > hasil/uji.txt 2>&1 || true
           if grep -q "Parse Error\|SCRIPT ERROR" hasil/uji.txt; then exit 0; fi
           timeout 600 $G --headless --path godot --export-debug Android "$PWD/Rentenir-Godot.apk" >> hasil/log.txt 2>&1 || true
-          RS_SHOT="$PWD/hasil/layar.png" timeout 420 xvfb-run -a -s "-screen 0 1280x576x24" $G --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x576 > hasil/gambar.txt 2>&1 || true
+          RS_SHOT="$PWD/hasil/layar.png" timeout 900 xvfb-run -a -s "-screen 0 1280x576x24" $G --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x576 > hasil/gambar.txt 2>&1 || true
           ls -l Rentenir-Godot.apk >> hasil/log.txt 2>&1 || true
       - name: Simpan gambar dan catatan ke cabang hasil-godot
         if: always()

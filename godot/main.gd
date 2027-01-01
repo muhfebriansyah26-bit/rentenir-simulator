@@ -30,6 +30,7 @@ var music: AudioStreamPlayer
 var tick = 0.0
 var active = false
 var muted = false
+var ringan = false  # mode grafis ringan untuk HP lemah
 var clock = 0.0
 var near_cam = false
 var cam_yaw = -0.76
@@ -101,6 +102,8 @@ func _ready() -> void:
 	elif OS.get_environment("RS_SHOT") != "":
 		_shot()
 	else:
+		if FileAccess.get_file_as_string("user://mutu.txt") == "ringan":
+			_mutu(true)
 		_title()
 
 func _shot() -> void:
@@ -109,6 +112,17 @@ func _shot() -> void:
 	var out = OS.get_environment("RS_SHOT")
 	_refresh()
 	await _snap(out, 90)
+	# bandingkan lama satu bingkai antara grafik tinggi dan ringan (di server uji, tanpa GPU)
+	for mode in [false, true]:
+		_mutu(mode)
+		for i in 5:
+			await get_tree().process_frame
+		var mulai = Time.get_ticks_msec()
+		for i in 20:
+			await get_tree().process_frame
+		print("BINGKAI ", "ringan" if mode else "tinggi", "=", (Time.get_ticks_msec() - mulai) / 20.0, " ms")
+	await _snap(out.replace(".png", "_ringan.png"), 2)
+	_mutu(false)
 	player.position = Vector3(19.5, 0, 55.2)
 	await _snap(out.replace(".png", "_warung.png"), 40)
 	player.position = Vector3(19.5, 0, 55.2)
@@ -1809,9 +1823,24 @@ func _check_lokasi() -> void:
 		print("lokasi ", j.id, " terjangkau=", bisa, " tombol=", pas)
 	print("LOKASI ", "OK" if baik else "SALAH")
 
+# Ringan: tanpa timbul tekstur, bayangan, koreksi warna, dan anti-alias; gambar 3D sedikit diperkecil
+func _mutu(hemat: bool) -> void:
+	ringan = hemat
+	for m in mats.values():
+		if m is StandardMaterial3D and m.normal_texture != null:
+			m.normal_enabled = not hemat
+	env.adjustment_enabled = not hemat
+	sun.shadow_enabled = not hemat
+	get_viewport().scaling_3d_scale = 0.72 if hemat else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if hemat else Viewport.MSAA_2X
+
 func _menu_utama() -> void:
 	if not active: return
-	ui.dialog("Menu", "Versi Godot uji 10\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.", [
+	ui.dialog("Menu", "Versi Godot uji 10\nGeser layar kanan untuk memutar, cubit dengan dua jari untuk zoom.\nJika patah-patah, pilih Grafik: Ringan.", [
+		["Grafik: " + ("Ringan" if ringan else "Tinggi"), func():
+			_mutu(not ringan)
+			FileAccess.open("user://mutu.txt", FileAccess.WRITE).store_string("ringan" if ringan else "tinggi")
+			_menu_utama()],
 		["Suara: " + ("MATI" if muted else "NYALA"), func():
 			muted = not muted
 			AudioServer.set_bus_mute(0, muted)
