@@ -191,14 +191,14 @@ func siapkan(j: String) -> void:
 	env.background_color = Color({"kembalian": "#bfe6f5", "karung": "#bcdcf0", "cuci": "#c9ecf5", "ronda": "#141c3a"}[j])
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#6a76b0" if malam else "#dfe6ee")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.48
 	var we = WorldEnvironment.new()
 	we.environment = env
 	dunia.add_child(we)
 	matahari = DirectionalLight3D.new()
 	matahari.rotation_degrees = Vector3(-48, 32, 0)
 	matahari.light_color = Color("#8fa8ff" if malam else "#fff0d2")
-	matahari.light_energy = 0.3 if malam else 0.75
+	matahari.light_energy = 0.3 if malam else 0.6
 	matahari.shadow_enabled = true
 	matahari.shadow_opacity = 0.65
 	matahari.directional_shadow_max_distance = 12.0
@@ -235,7 +235,7 @@ func siapkan(j: String) -> void:
 			_balok(Vector3(0.75, 0.16, 0.8), Vector3(-0.15, 0.08, 0), kayu)
 			for i in 5:
 				var s = _karung_baru()
-				s.position = Vector3(-1.75 + (i % 2) * 0.12, 0.16 + (i / 2) * 0.27, -0.75 + (i % 2) * 0.35)
+				s.position = Vector3(-1.5 + (i % 2) * 0.12, 0.16 + (i / 2) * 0.27, -0.75 + (i % 2) * 0.35)
 			# bak truk pikap
 			var cat = _m("pikap", "#2f6fb5")
 			_balok(Vector3(1.3, 0.08, 1.2), Vector3(1.65, 0.62, -0.05), cat)
@@ -259,7 +259,7 @@ func siapkan(j: String) -> void:
 			_tabung(0.155, 0.02, Vector3(1.25, 0.3, 0.35), _m("airember", "#bfeaff"))
 			_bola(0.9, Vector3(0.05, 0.0, 0.1), _m("genangan", "#8fb7c4"), null, Vector3(1.3, 0.008, 0.6))
 			sasaran = Vector3(0, 0.6, 0.18)
-			arah_kamera = [Vector3(0, 1.35, 3.1), Vector3(0, 0.68, 0)]
+			arah_kamera = [Vector3(0, 1.5, 3.9), Vector3(0, 0.82, 0)]
 		"ronda":
 			for x in [-1.15, 1.15]:
 				_balok(Vector3(0.14, 2.3, 0.14), Vector3(x, 1.15, -0.25), kayu)
@@ -489,16 +489,17 @@ func _gerak_cuci() -> void:
 	if aksi == "tamat":
 		benda.spons.visible = false
 		p.rotation.y = 0.3
+		p.position = Vector3(-0.95, 0, 0.35)
 		_gerak_tamat(p)
 		return
 	# bergeser ke dekat noda yang sedang digosok
-	var berdiri = Vector3(clampf(sasaran.x - 0.38, -1.1, 0.5), 0, 0.52)
+	var berdiri = Vector3(clampf(sasaran.x - 0.27, -1.1, 0.55), 0, 0.46)
 	p.position.x = lerpf(p.position.x, berdiri.x, 0.18)
 	p.position.z = berdiri.z
 	p.rotation.y = atan2(sasaran.x - p.position.x, 0.18 - p.position.z)
-	var rendah = clampf((0.95 - sasaran.y) / 0.65, 0.0, 1.0)
+	var rendah = clampf((1.1 - sasaran.y) / 0.75, 0.0, 1.0)
 	var jauh = Vector2(p.position.x - berdiri.x, 0).length()
-	_badan(p, rendah * 0.42, 0.18 + rendah * 0.38, 0.22)
+	_badan(p, rendah * 0.5, 0.26 + rendah * 0.42, 0.22)
 	var putar = t * (13.0 if aksi == "gosok" and ta < 0.9 else 5.0)
 	var usap = Vector3(cos(putar), sin(putar), 0) * (0.07 if jauh < 0.3 else 0.02)
 	_tangan(p, "R", sasaran + usap + Vector3(0, 0, 0.07))
