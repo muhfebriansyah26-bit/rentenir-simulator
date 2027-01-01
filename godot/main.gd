@@ -633,7 +633,7 @@ func _village() -> void:
 			var px: float = -6.0 + i * 6.4 + rng.randf_range(-1.0, 1.0)
 			if px > 19.0 and px < 26.0:
 				continue
-			if row == 18:
+			if row == 18 or row == 8 and px > 3.0 and px < 13.0 or row == 3 and px > 29.0 and px < 40.0:
 				continue
 			if i % 2 == 0:
 				_banana(px, row * U + 5.5 + rng.randf_range(-0.5, 1.0))
